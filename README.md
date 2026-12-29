@@ -18,6 +18,11 @@ DotCrew 让你把开发或代码审查交给 Dot subagent，自己留在当前 C
 
 GitHub 控制 PR 用来传递任务和记录状态。Dot subagent 在你指定的本机工作区读写代码、运行测试。业务代码仍按项目原有流程合并。
 
+| 菜单栏 · 派单队列 | 菜单栏 · 近 7 天统计 | Chrome 插件 · 网页审批 |
+| :---: | :---: | :---: |
+| [![各账号的并发上限为 6，右侧显示最近派单](assets/menu.png)](assets/menu.png) | [![各账号的派单量和平均回执耗时](assets/stats.png)](assets/stats.png) | [![待处理事项和自动审批开关](assets/chrome.png)](assets/chrome.png) |
+
+
 ## 快速开始
 
 首次接入需要一台已连接到 Dot 的 Mac、一个有 `main` 分支且你能写入的 GitHub 控制仓库，以及支持消息队列的 Codex CLI。准备好 Swift 命令行工具、Node.js 和已登录的 GitHub CLI（`gh`）。
