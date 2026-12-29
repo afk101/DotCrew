@@ -11,6 +11,7 @@ enum Config {
     static let codexHomeKey = "CODEX_HOME"
     static let userDataKey = "CODEX_ELECTRON_USER_DATA_PATH"
     static let userDataArgument = "--user-data-dir"
+    static let electronDirectory = "electron-user-data"
     static let windowIDSymbol = "_AXUIElementGetWindow"
     static let accessibilityFramework = "/System/Library/Frameworks/ApplicationServices.framework/Frameworks/HIServices.framework/HIServices"
     static let backgroundLaunchVariable = "CODEX_ELECTRON_START_IN_BACKGROUND=1"

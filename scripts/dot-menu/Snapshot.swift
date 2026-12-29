@@ -99,6 +99,7 @@ struct LiveState: Encodable {
     var display = MenuDisplay.load()
     var displayError: String?
     var ghostSVG = ""
+    var desktop = Desktop()
     var clients = 0
     var loading = false
     var accounts: [Account] = []

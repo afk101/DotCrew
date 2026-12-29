@@ -15,7 +15,7 @@ codex="$(command -v codex || true)"
 
 stage="编译菜单栏应用"
 printf '[1/4] 正在编译 DotCrew 和 Chrome 连接程序…\n'
-xcrun swiftc -parse-as-library -warnings-as-errors dot-approval/Config.swift dot-menu/*.swift -o "$bin/DotCrew"
+xcrun swiftc -parse-as-library -warnings-as-errors dot-approval/{Config,Target}.swift dot-menu/*.swift -o "$bin/DotCrew"
 stage="编译 Chrome 连接程序"
 xcrun swiftc -warnings-as-errors dot-menu/{MenuConfig,ChromeLink}.swift dot-menu/bridge/main.swift -o "$bin/DotLink"
 

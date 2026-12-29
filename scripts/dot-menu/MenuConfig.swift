@@ -32,4 +32,30 @@ extension MenuConfig {
     static let chromeID = "com.google.Chrome"
     static let extensionPage = "chrome://extensions/"
     static let approvalInstaller = "dot-approval.sh"
+    static let fleetFile = settings.deletingLastPathComponent().appendingPathComponent("fleet.json")
+    static let homesDirectory = settings.deletingLastPathComponent().appendingPathComponent("homes", isDirectory: true)
+    static let legacyHomePrefix = ".codex-"
+    static let openCommand = "/usr/bin/open"
+    static let defaultProfile = "default"
+    static let launchChecks = 30
+    static let launchDelay: UInt64 = 500_000_000
+    static let memoryCommand = "/bin/ps"
+}
+
+struct FleetSettings: Codable, Equatable {
+    var bindings: [String: String] = [:]
+    var homes: [String: String]?
+    var serial = true
+    var hidden = false
+    var stagger = false
+
+    static func load() throws -> Self {
+        guard FileManager.default.fileExists(atPath: MenuConfig.fleetFile.path) else { return Self() }
+        return try JSONDecoder().decode(Self.self, from: Data(contentsOf: MenuConfig.fleetFile))
+    }
+
+    func save() throws {
+        try FileManager.default.createDirectory(at: MenuConfig.fleetFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(self).write(to: MenuConfig.fleetFile, options: .atomic)
+    }
 }

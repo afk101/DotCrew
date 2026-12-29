@@ -2,7 +2,59 @@ import Foundation
 
 @main
 enum SnapshotTest {
+    static func checkHomes() throws {
+        precondition(MenuConfig.fleetFile.path.hasPrefix(Config.userHome.path + "/.config/"))
+        let files = FileManager.default
+        let old = Config.userHome.appendingPathComponent(".codex-api")
+        try files.createDirectory(at:old, withIntermediateDirectories:true)
+        try files.createDirectory(at:Config.userHome.appendingPathComponent(".codex-unused"), withIntermediateDirectories:true)
+        var settings = try JSONDecoder().decode(FleetSettings.self, from:Data(
+            #"{"bindings":{"a":"default","b":"api"},"serial":true,"hidden":false,"stagger":false}"#.utf8))
+        precondition(settings.registeredHomes == ["api":old.resolvingSymlinksInPath().path])
+        try settings.addHome(repo:"c", name:"测试 3", existingPath:nil)
+        let path = MenuConfig.homesDirectory.appendingPathComponent("测试 3").path
+        let contents = try files.contentsOfDirectory(atPath:path)
+        precondition(contents.isEmpty)
+        precondition((try? settings.addHome(repo:"c", name:"重复", existingPath:path)) == nil)
+        precondition((try? settings.addHome(repo:"c", name:"../越界", existingPath:nil)) == nil)
+        precondition((try? settings.addHome(repo:"c", name:"default", existingPath:nil)) == nil)
+        precondition((try? settings.addHome(repo:"c", name:"不存在", existingPath:path+"/unknown")) == nil)
+        let directory = Config.userHome.appendingPathComponent("other")
+        try files.createDirectory(at:directory, withIntermediateDirectories:true)
+        try settings.addHome(repo:"d", name:"已有", existingPath:directory.path)
+        try settings.save()
+        var desktop = Desktop()
+        try desktop.reload()
+        precondition(desktop.settings.bindings == ["a":"default","b":"api","c":"测试 3","d":"已有"])
+        precondition(desktop.profiles.count == 4 && desktop.profiles["测试 3"] == path)
+        let named = try Desktop.launchArguments(home:path)
+        let data = path+"/electron-user-data"
+        precondition(Desktop.isDirectory(data) && named.contains("CODEX_HOME="+path))
+        precondition(named.contains("CODEX_ELECTRON_USER_DATA_PATH="+data) && named.last == "--user-data-dir="+data)
+        let main = try Desktop.launchArguments(home:desktop.profiles["default"]!)
+        precondition(main.contains("CODEX_ELECTRON_USER_DATA_PATH=") && !main.contains("--args"))
+        print("独立创建、旧绑定兼容、指定已有目录、重新读取和桌面启动参数通过")
+    }
+
     static func main() throws {
+        try checkHomes()
+        var desktop = Desktop()
+        desktop.profiles = ["default":"/home/main","api":"/home/api","paused":"/home/paused"]
+        desktop.settings.bindings = ["a":"default","b":"api","c":"api","d":"paused","e":"removed"]
+        try desktop.settings.save()
+        let settings = try FleetSettings.load()
+        precondition(settings == desktop.settings)
+        let targets = ["a","b","c","d","e","f"].map { DotTarget(repo:$0,name:$0,enabled:$0 != "d") }
+        precondition(desktop.missing(targets, requested:nil) == ["default","api"])
+        desktop.running = ["api"]
+        precondition(desktop.missing(targets, requested:nil) == ["default"])
+        precondition(desktop.missing(targets, requested:"c").isEmpty)
+        desktop.running.append("default")
+        precondition(desktop.missing(targets, requested:nil).isEmpty)
+        desktop.running.removeFirst()
+        precondition(desktop.missing(targets, requested:nil) == ["api"])
+        desktop.uncertain = true
+        precondition(desktop.missing(targets, requested:nil).isEmpty)
         let original = Data(#"{"limit":2,"more":false,"order":["team/b","team/a"]}"#.utf8)
         var display = try JSONDecoder().decode(MenuDisplay.self, from: original)
         precondition(display.forms == nil && display.position == nil)

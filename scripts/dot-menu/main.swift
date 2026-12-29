@@ -38,6 +38,7 @@ import WebKit
         }
         installEditMenu()
         checkBrowser()
+        discoverProfiles()
         loadAccounts(preview: true)
         DispatchQueue.main.asyncAfter(deadline: .now() + MenuConfig.statusLayoutDelay) {
             self.recoverStatusItem()
@@ -64,6 +65,7 @@ import WebKit
     }
 
     @objc private func updateClients() {
+        _ = state.desktop.inspect()
         state.clients = NSRunningApplication.runningApplications(withBundleIdentifier: Config.appBundleID).count
         if popover.isShown { publish() }
     }
@@ -75,6 +77,7 @@ import WebKit
     @objc private func toggle() {
         guard let button = item.button else { return }
         if popover.isShown { popover.performClose(nil); return }
+        updateClients()
         checkBrowser()
         web.evaluateJavaScript("window.openPanel?.()")
         NSApp.activate()
@@ -369,6 +372,7 @@ import WebKit
         case "diagnose": if let url = body["value"] as? String { diagnose(url) }
         case "copyTicket": if let text = body["value"] as? String { copyTicket(text) }
         case "copySetup": if let request = body["value"] as? [String: String] { copySetup(request) }
+        case "desktop": if let request = body["value"] as? [String: String] { desktopRequest(request) }
         case "browser": checkBrowser(body["value"] as? [String: String])
         case "close": popover.performClose(nil)
         case "quit": NSApp.terminate(nil)
@@ -385,5 +389,109 @@ enum DotCrew {
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
         withExtendedLifetime(delegate) { app.run() }
+    }
+}
+
+extension Menu {
+    func discoverProfiles() {
+        do {
+            try state.desktop.reload()
+        } catch {
+            state.desktop.error = "无法读取客户端设置，请检查 fleet.json。"
+        }
+        updateClients()
+        publish()
+    }
+
+    func desktopRequest(_ request: [String: String]) {
+        let action = request["action"]
+        if action == "refresh" { return discoverProfiles() }
+        if action == "memory" {
+            let apps = state.desktop.inspect()
+            let roots = apps.mapValues(\.processIdentifier)
+            guard let bundle = apps.values.first?.bundleURL?.path else {
+                state.desktop.memory = [:]
+                return publish()
+            }
+            Task {
+                let usage = try? await Task.detached { try Desktop.memoryUsage(roots, bundle: bundle) }.value
+                state.desktop.memory = usage ?? [:]
+                publish()
+            }
+            return
+        }
+        checkBrowser()
+        guard state.browser.error == nil, state.desktop.starting.isEmpty else { return }
+        let repo = request["repo"]
+        if action == "start" {
+            _ = state.desktop.inspect()
+            let names = state.desktop.missing(state.browser.targets, requested: repo)
+            state.desktop.starting = names
+            publish()
+            if state.desktop.settings.serial {
+                Task { for name in names { await startClient(name) } }
+            } else {
+                for name in names { Task { await startClient(name) } }
+            }
+            return
+        }
+        do {
+            var settings = try FleetSettings.load()
+            settings.homes = settings.registeredHomes
+            let value = request["value"] == "true"
+            switch action {
+            case "create", "attach":
+                guard let repo, state.browser.targets.contains(where: { $0.repo == repo }),
+                      let name = request["value"]?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+                try settings.addHome(repo:repo, name:name, existingPath:action == "attach" ? request["path"] ?? "" : nil)
+            case "bind":
+                guard let repo, state.browser.targets.contains(where: { $0.repo == repo }),
+                      let name = request["value"], name.isEmpty || state.desktop.profiles[name] != nil else { return }
+                settings.bindings[repo] = name.isEmpty ? nil : name
+            case "serial": settings.serial = value
+            case "stagger": settings.stagger = value
+            case "hidden": settings.hidden = value
+            default: return
+            }
+            try settings.save()
+            try state.desktop.reload()
+            if action == "hidden", value {
+                let apps = state.desktop.inspect()
+                for target in state.browser.targets where target.enabled != false {
+                    if let name = settings.bindings[target.repo], name != MenuConfig.defaultProfile,
+                       let app = apps[name], !app.isActive { app.hide() }
+                }
+            }
+            updateClients()
+        } catch let issue as FleetSettings.HomeError {
+            state.desktop.error = issue.rawValue
+        } catch {
+            state.desktop.error = "无法保存客户端设置，请检查 fleet.json。"
+        }
+        publish()
+    }
+
+    private func startClient(_ name: String) async {
+        defer {
+            state.desktop.starting.removeAll { $0 == name }
+            updateClients()
+            publish()
+        }
+        state.desktop.failures[name] = nil
+        let apps = state.desktop.inspect()
+        guard apps[name] == nil, !state.desktop.uncertain, let home = state.desktop.profiles[name] else { return }
+        do {
+            try await Task.detached { try Desktop.launch(home:home) }.value
+            for _ in 0..<MenuConfig.launchChecks {
+                try await Task.sleep(nanoseconds: MenuConfig.launchDelay)
+                if let app = state.desktop.inspect()[name], app.isFinishedLaunching {
+                    if state.desktop.settings.hidden && name != MenuConfig.defaultProfile { app.hide() }
+                    return
+                }
+            }
+            state.desktop.failures[name] = "启动超时"
+        } catch {
+            state.desktop.failures[name] = "启动失败"
+        }
     }
 }
