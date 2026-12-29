@@ -16,13 +16,6 @@ function elapsed(stamp){
  return age>=0?durationText(age):''
 }
 
-function queueTools(available){
- if(!available)return guideEntry()
- const settings=attentionOpen?'':guideEntry()+guideButton('display',icon('ring')+'菜单栏显示','guide-entry')
- return settings+insightAction('sessions',attentionOpen?'按会话查看':'会话','thread')+
-  insightAction('stats',attentionOpen?'派单统计':'统计','chart')
-}
-
 function webPending(report){
  if(report?.kind!=='ready')return ''
  const labels=[]
@@ -40,7 +33,8 @@ function attentionItems(){
   if(dot.longRuns?.includes(job.url)&&!dot.mutedRuns?.includes(job.url))slow.push({dot,job,kind:'slow'})
   if(dot.overdue?.includes(job.url))late.push({dot,job,kind:'overdue'})
  }
- for(const link of live.browser?.links??[]){
+ if(live.desktop)web.push(...inboxEntries())
+ else for(const link of live.browser?.links??[]){
   const report=live.browser.reports[link.repo]
   const label=webPending(report)
   if(label&&profileOf(link))web.push({kind:'web',link,report,label})
@@ -49,19 +43,18 @@ function attentionItems(){
 }
 
 function accountAlerts(dot){
- const text=webPending(live.browser?.reports[dot.repo])
+ const text=live.desktop?fleetAlert(dot):webPending(live.browser?.reports[dot.repo])
  const count=dot.error?0:allTickets(dot).filter(j=>j.status==='exited').length
  const slow=dot.error?0:(dot.longRuns?.length??0)-(dot.mutedRuns?.length??0)
  const parts=[]
  if(count)parts.push(`<span class="exited" data-filter="exited">未回执 ${count}</span>`)
- if(text)parts.push(`<span class="warning" data-web="${escapeText(dot.repo)}">${text}</span>`)
+ if(text)parts.push(`<span class="warning" ${text==='检查客户端'?'data-fleet="clients"':'data-web="'+escapeText(dot.repo)+'"'}>${text}</span>`)
  if(slow)parts.push(`<span class="warning" data-filter="running">长时运行 ${slow}</span>`)
  return parts.length?`<small class="account-alerts truncate" title="${escapeText([count?'未回执 '+count:'',text,slow?'长时间运行 '+slow:''].filter(Boolean).join(' · '))}">${parts.join(' · ')}</small>`:''
 }
 
 function attentionTab(count){
- if(!count&&!attentionOpen)return ''
- return `<button class="attention-tab" data-insight="attention" aria-pressed="${attentionOpen}">${icon('bell')}需要关注<b>${count}</b></button>`
+ return `<button class="attention-tab ${count?'':'quiet'}" data-insight="attention" aria-pressed="${attentionOpen}">${icon('bell')}${count?'需要关注<b>'+count+'</b>':'收件箱'}</button>`
 }
 
 function longRunAction(dot,job){
@@ -80,16 +73,17 @@ function webCard({link,report,label}){
 }
 
 function alertCard(entry){
+ if(entry.kind==='inbox')return inboxCard(entry)
  if(entry.kind==='web')return webCard(entry)
  const {dot,job,kind}=entry
  const label={exited:'已完成未回执',slow:'长时间运行',overdue:'接单超时'}[kind]
  const time=kind==='slow'?elapsed(job.startedAt):kind==='exited'&&job.exitedAt?elapsed(job.exitedAt)+'前':dateFormat.format(new Date(job.created))
- const extra=kind==='slow'?longRunAction(dot,job):kind==='overdue'?insightAction('overdue','查看派单','right',job.url):sessionLink(job,'原会话')
+ const extra=kind==='slow'?longRunAction(dot,job):kind==='overdue'?insightAction('overdue','查看派单','right',job.url):sessionLink(job,live.desktop?'原 Codex':'原会话')
  return `<article class="attention-card">
   <div class="insight-meta"><b class="${kind==='exited'?'exited':'warning'}">${icon(kind==='slow'?'clock':kind)}${label}</b><small>${time}</small></div>
   <h2><a href="${escapeText(job.url)}" title="${escapeText(job.title)}">${escapeText(job.title)}</a></h2>
   <small>${escapeText(dot.name)} · PR #${job.pr}${job.stopURL?' · 已请求停止':''}</small>
-  <div class="insight-actions">${job.session?insightAction('diagnose',kind==='exited'?'检查回执':'检查状态','search',job.url,'soft'):''}${extra}</div>
+  <div class="insight-actions">${job.session?insightAction('diagnose',kind==='exited'?'检查回执':'检查状态','search',job.url,'soft'):''}${extra}${live.desktop?originalDot(dot.repo):''}</div>
  </article>`
 }
 
@@ -99,9 +93,9 @@ function incomplete(){
 
 function attentionPanel(alerts){
  return `<div class="paper recent">
- <div class="list-head"><h2>全部账号</h2><small>${alerts.length} 项</small></div>
+ <div class="list-head"><h2>全部账号 · ${alerts.length} 项</h2>${live.desktop?historyToggle():''}</div>
  <div class="attention-list">${incomplete()}${live.browser?.error?'<p class="partial warning">'+escapeText(live.browser.error)+'</p>':''}
- ${alerts.map(alertCard).join('')||'<div class="message">暂无需要关注的事项</div>'}</div></div>`
+ ${(live.desktop&&showHistory?inboxEntries(true):alerts).map(alertCard).join('')||'<div class="message">暂无事项</div>'}</div></div>`
 }
 
 function openDiagnosis(url){
@@ -263,6 +257,7 @@ document.addEventListener('click',event=>{
  const {insight:action,url}=button.dataset
  if(action==='attention'){
   attentionOpen=!attentionOpen
+  if(live.desktop)showHistory=false
   render()
   rememberPosition()
   return

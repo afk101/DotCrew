@@ -7,6 +7,22 @@ struct Setup {
     let login: String
     let directory: URL
 
+    func update(_ id: UUID) throws -> String {
+        """
+        请在当前 Dot 主会话中，只更新 GitHub 控制仓库 `\(repo)` 的两条现有自动化正文。唯一获准发单的 GitHub 账号为 `\(login)`。
+        先定位该仓库的 PR 新评论派单和同一会话的每小时巡检。只在两条都能唯一定位时逐字更新，保留触发条件、启停状态、执行位置和运行时占位符。禁止新建任务、修改其他规则或发布测试派单。
+        保存后分别回读全文和上述设置。一致才记 OK，不一致或无法核实时记 UNKNOWN。在主会话用独立一行回复 [DOTCREW_RESULT \(id.uuidString) OK OK]，两个状态依次对应派单和巡检，请按核实情况替换，再说明未核实原因。
+
+        【派单规则正文开始】
+        \(try render(.dispatch))
+        【派单规则正文结束】
+
+        【巡检规则正文开始】
+        \(try render(.polling))
+        【巡检规则正文结束】
+        """
+    }
+
     private func rule(_ file: String) throws -> String {
         // 只展开安装时的两个字段，保留 Dot 在每次执行时填写的其他占位符。
         let template = try String(contentsOf: directory.appendingPathComponent(file), encoding: .utf8)

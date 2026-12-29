@@ -402,6 +402,15 @@ import WebKit
         case "diagnose": if let url = body["value"] as? String { diagnose(url) }
         case "copyTicket": if let text = body["value"] as? String { copyTicket(text) }
         case "copySetup": if let request = body["value"] as? [String: String] { copySetup(request) }
+        case "previewRules": if let repos = body["value"] as? [String] { prepareRules(repos) }
+        case "webAction":
+            guard let request = body["value"] as? [String: String], let key = request["key"] else { return }
+            Task {
+                let result = await webAction(request)
+                checkBrowser()
+                web.callAsyncJavaScript("window.actionFinished(key,result)",
+                    arguments: ["key":key, "result":result], in: nil, in: .page)
+            }
         case "desktop": if let request = body["value"] as? [String: String] { desktopRequest(request) }
         case "browser": checkBrowser(body["value"] as? [String: String])
         case "logs":
@@ -526,5 +535,63 @@ extension Menu {
         } catch {
             state.desktop.failures[name] = "启动失败"
         }
+    }
+}
+
+extension Menu {
+    // 预览与发送共用同一份渲染结果，选择账号后不会再切换发单身份。
+    private func prepareRules(_ repos: [String]) {
+        Task {
+            let result = try? await Task.detached { try SettingsResult.run(["identity"]) }.value
+            var previews: [String: [String: String]] = [:]
+            if let login = result?.login, !login.isEmpty {
+                for repo in repos where state.browser.targets.contains(where: { $0.repo == repo }) {
+                    guard let link = state.browser.links.first(where: { $0.repo == repo }),
+                          let room = link.report()?.room else { continue }
+                    let id = UUID()
+                    let setup = Setup(repo: repo, login: login, directory: Bundle.main.resourceURL!)
+                    guard let text = try? setup.update(id) else { continue }
+                    previews[repo] = ["id":id.uuidString, "value":text, "room":room, "token":link.token.uuidString, "login":login]
+                }
+            }
+            web.callAsyncJavaScript("window.rulesPrepared(previews)", arguments: ["previews":previews], in: nil, in: .page)
+        }
+    }
+
+    private func webAction(_ request: [String: String]) async -> String {
+        guard let repo = request["repo"], let action = request["action"],
+              let link = try? ChromeSettings.load().links.first(where: { $0.repo == repo }),
+              link.token.uuidString == request["token"], let report = link.report(),
+              let room = report.room, room == request["room"] else { return "changed" }
+        let id = UUID(uuidString: request["id"] ?? "") ?? UUID()
+        let item = report.items?.first { $0.id == request["item"] }
+        let value = request["value"] ?? ""
+        switch action {
+        case "reply", "choose":
+            guard let item, item.text == request["context"], !value.isEmpty,
+                  action == "reply" ? item.kind == "alert" : item.choices.contains(value) else { return "changed" }
+        case "rules":
+            guard let login = request["login"], state.browser.targets.contains(where: { $0.repo == repo }),
+                  let rendered = try? Setup(repo: repo, login: login, directory: Bundle.main.resourceURL!).update(id),
+                  rendered == value else { return "changed" }
+        case "inspect": break
+        default: return "changed"
+        }
+        guard action == "inspect" || (report.current && report.kind == "ready") else { return "changed" }
+        let command = WebCommand(id: id, token: link.token, room: room, action: action, item: item, value: value)
+        let file = WebCommand.file(id)
+        let result = WebCommand.result(id)
+        defer {
+            for url in [file, file.appendingPathExtension("claimed"), result] { try? FileManager.default.removeItem(at: url) }
+        }
+        do {
+            let browser = state.browser
+            try browser.runCommand(command, link: link)
+            while -command.created.timeIntervalSinceNow < MenuConfig.commandLifetime {
+                try await Task.sleep(nanoseconds: MenuConfig.resultPoll)
+                if let outcome = try? String(contentsOf: result, encoding: .utf8) { return outcome }
+            }
+            return "unknown"
+        } catch { return "failed" }
     }
 }

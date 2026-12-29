@@ -1,5 +1,6 @@
 // 造型使用 18 × 22 pt 坐标。头饰表示身份，水位和表情表示负载。
 const ghostConfig={
+ colors:['#1674ee','#8652da','#008e82','#df8704','#d34678'],
  width:18, height:22, gap:2, scale:4,
  forms:['圆头','蝴蝶结','尖角','皇冠','光环'],
  dark:{

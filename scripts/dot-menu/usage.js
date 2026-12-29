@@ -200,7 +200,7 @@ function renderDisplay(){
  const {limit,more}=live.display
  const count=Math.min(limit,live.accounts.length)
  const full=count===live.accounts.length
- $('panel').innerHTML=`<div class="guide-nav">${guideButton('queue','‹ 队列','guide-back')}
+ $('panel').innerHTML=`<div class="guide-nav">${guideButton('queue','‹ 返回','guide-back')}
   <h1>菜单栏显示</h1><small><button class="guide-link" id="display-reset">还原</button></small></div>
   <div class="usage">
    ${displayPreview()}

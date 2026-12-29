@@ -10,17 +10,6 @@ const guideText = (title, text) => `<div><h2>${title}</h2><p>${text}</p></div>`
 const guideBadge = (i, text) => `<span class="guide-badge" style="--tone:var(--${tones[i%tones.length]})">${text}</span>`
 const linkedName = link => live.browser.targets.find(d=>d.repo===link.repo)?.name??link.name
 const profileOf = link => live.browser.profiles.find(p=>p.id===link.profile)
-
-function guideEntry(){
- const b=live.browser
- if(!b)return ''
- const login=b.links.filter(l=>b.reports[l.repo]?.kind==='login'&&profileOf(l))
- const entry=guideButton('dispatch',accountIcon+'账号设置','guide-entry')
- if(login.length===1)return entry+guideButton('show',escapeText(linkedName(login[0]))+' · 去登录','guide-entry warning truncate',login[0].repo)
- if(login.length)return entry+guideButton('accounts',login.length+' 个需登录','guide-entry warning')
- return entry
-}
-
 function installHelp(p){
  if(p.issue==='wrongDirectory')return ['插件目录不匹配','请先停用这份资料里的旧版「Dot 网页审批提醒」，再加载 Finder 标出的文件夹。']
  if(p.issue==='disabled')return ['插件已停用','请在扩展管理页启用「Dot 网页审批提醒」，再点一次重新加载。']
@@ -143,7 +132,7 @@ function renderGuide(){
   if(p&&!p.installed&&(d.step==='connect'||p.issue!=='missing'))d={...d,step:'install'}
  }
  const step=setupSteps.indexOf(d?.step??guidePage)
- const heading=step<0?'设置':'关联 Chrome 资料'
+ const heading=step<0?'账号设置':'关联 Chrome 资料'
  const progress=step<0?'':`<div class="guide-steps">${setupSteps.map((_,i)=>`<i class="${i<=step?'on':''}"></i>`).join('')}</div>`
  const dot=d?`<small class="eyebrow truncate">${escapeText(linkedName(d))}${d.profile?'  /  '+escapeText(d.profileName)+' · '+escapeText(d.profile):''}</small>`:''
  const back=step<0?'queue':step===0?'accounts':step===1?'backChoose':'backProfile'
@@ -152,7 +141,7 @@ function renderGuide(){
   settingsTabs()+(guidePage==='dispatch'?dispatchPage(b):accountsPage(b))
  const previous=document.querySelector('.guide')
  const top=previous?.dataset.page===(d?.step??guidePage)?previous.scrollTop:0
- $('panel').innerHTML=`<div class="guide-nav">${guideButton(back,step<0?'‹ 队列':'‹ 返回','guide-back')}
+ $('panel').innerHTML=`<div class="guide-nav">${guideButton(back,'‹ 返回','guide-back')}
  <h1>${heading}</h1><small>${step<0?'':(step+1)+' / 5'}</small></div>
  <div class="guide">${progress}${dot}${warning}${b.error?'<p class="alert">'+escapeText(b.error)+'</p>':''}${body}
  ${d?guideButton('cancel','取消设置','guide-link minor'):''}</div>`

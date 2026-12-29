@@ -25,7 +25,7 @@ node dot-menu/register.mjs "$app"
 stage="打包应用资源"
 cp dot-menu/Info.plist "$app/Contents/"
 cp ../AUTOMATION.md ../polling.md "$resources/"
-cp dot-menu/{index.html,guide.js,dispatch.js,guide.css,preferences.js,preferences.css,strategy.js,strategy.css,ghost-config.js,usage.js,usage.css,tickets.js,tickets.css,attention.js,attention.css,GhostTemplate.svg} \
+cp dot-menu/{index.html,guide.js,dispatch.js,guide.css,preferences.js,preferences.css,strategy.js,strategy.css,ghost-config.js,usage.js,usage.css,tickets.js,tickets.css,attention.js,attention.css,fleet.js,fleet.css,GhostTemplate.svg} \
     ../.agents/skills/call-dot-subagent/scripts/{config,github,cache,sync,dot,settings,insights,thread,origin,ssh-setup,ssh-rpc}.mjs \
     ../.agents/skills/call-dot-subagent/scripts/desktop-session "$resources/"
 printf '%s:%s:%s:/usr/bin:/bin:/usr/sbin:/sbin' "$(dirname "$node")" "$(dirname "$gh")" "$(dirname "${codex:-/usr/bin/codex}")" > "$resources/path"
