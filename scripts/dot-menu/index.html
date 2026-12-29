@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DotCrew</title>
+<style>
+:root{color-scheme:light dark;--ink:#191b21;--sub:#626775;--line:#11182818;--bg:#f5f6f9ed;--paper:#ffffffc9;--hover:#53688810;--blue:#0665d4;--violet:#8052d5;--teal:#008079;--green:#168051;--amber:#ac5a05}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:13px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;overflow:hidden;background:var(--bg)}
+button{font:inherit;cursor:pointer;color:inherit;border:none;background:none;padding:0;border-radius:8px;transition:background-color .12s ease-out}
+button:hover{background-color:var(--hover)}button:active{background-color:var(--line);transition:none}button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+button:disabled{opacity:.55;cursor:default}h1,h2,p{margin:0}h1{font-size:17px;letter-spacing:-.35px;font-weight:660}h2{font-size:13px;font-weight:600}small,time,.muted{font-size:12px;color:var(--sub)}
+svg{width:16px;height:16px;display:block;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}
+header{gap:5px;padding:13px 14px 13px 18px}header h1{flex:1}.tool{width:28px;height:28px;justify-content:center;color:var(--sub)}
+section{padding:0 14px 13px}
+footer{border-top:1px solid var(--line);gap:8px;padding:10px 18px;color:var(--sub);font-size:12px}footer svg{width:14px;height:14px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body{font-variant-numeric:tabular-nums}
+@media(prefers-color-scheme:dark){:root{--blue:#73baff;--violet:#be9cff;--teal:#46d9c0;--green:#5ada9d;--amber:#ffb857}}
+@media(hover:hover){.ticket:hover{background:var(--hover)}.ticket a:hover .subject{color:var(--blue)}}
+a{color:inherit;text-decoration:none}a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.ticket a:active{background:var(--line)}
+header h1{display:flex;align-items:center;gap:7px}
+header h1 svg{width:19px;height:19px;color:var(--blue)}
+header small{font-size:11px}
+.account{display:flex;flex-direction:column;min-width:0;gap:6px;padding:12px 7px;color:var(--ink);text-align:left;border-radius:10px}
+.account b{display:flex;align-items:center;gap:4px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.account b svg,.account[aria-selected=true] b{color:var(--tone)}
+.account b svg{stroke-width:2}
+.counts strong{font-size:12px;letter-spacing:-.2px;color:var(--ink);font-weight:600}
+.counts em{font-style:normal;font-weight:500}
+.queue{color:var(--amber)}
+.meter{display:flex;width:100%;gap:3px}
+.meter i{height:5px;background:var(--line);flex:1;border-radius:2px}
+.meter i.busy{background:var(--tone)}
+.meter i.unknown{background:repeating-linear-gradient(120deg,var(--line) 0 2px,transparent 2px 4px)}
+.list-head{padding:8px 1px 7px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:4px}
+.list-head h2{white-space:nowrap;letter-spacing:.1px}
+select{appearance:none;cursor:pointer;font:inherit;font-size:12px;color:var(--sub);background:none;border:none;outline-offset:-1px;padding:4px 19px 4px 7px;border-radius:6px}
+select:hover{background-color:var(--hover)}
+.picker{position:relative}.picker svg{position:absolute;right:4px;top:6px;width:12px;height:12px;pointer-events:none}
+.list{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.paper{background:var(--paper);border-radius:14px;border:1px solid var(--line);overflow:hidden}
+.ticket{display:flex;align-items:center;gap:6px;padding:11px 3px 11px 22px;min-height:61px;position:relative}
+.subject{font-size:13px;line-height:19px;font-weight:510}
+.meta{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--sub);margin-top:3px}
+.meta i{width:2.5px;height:2.5px;border-radius:50%;background:currentColor;opacity:.6}
+.meta svg{height:12px;width:12px}
+.tag{font-size:11px;display:inline-flex;gap:4px;align-items:center;white-space:nowrap;font-weight:500;flex:none}
+.running{color:var(--blue)}.waiting{color:var(--violet)}.overdue,.queued{color:var(--amber)}.received{color:var(--green)}.unknown{color:var(--sub)}
+.link{width:13px;height:13px;color:var(--sub);opacity:.74}
+.message{padding:20px 12px;font-size:12px;color:var(--sub);text-align:center}
+section{display:grid;grid-template-columns:102px minmax(0,1fr);gap:10px}
+.account-tabs{display:flex;flex-direction:column;align-self:start;gap:5px}
+.account[aria-selected=true]{background:color-mix(in srgb,var(--tone) 13%,transparent)}
+.account:hover{background-color:var(--hover)}
+.counts{display:block;line-height:1.8}
+.counts em{display:block}
+.paper{padding:0 10px 5px}
+.ticket:before{content:"";position:absolute;left:8px;top:0;bottom:0;width:1px;background:var(--line)}
+.ticket:first-child:before{top:21px}.ticket:last-child:before{bottom:calc(100% - 21px)}
+.ticket>svg:first-child{position:absolute;top:13px;left:1px;width:15px;height:15px;background:var(--bg);border-radius:50%}
+footer{font-size:11.5px}
+header,footer,.tool{display:flex;align-items:center}
+.grow{flex:1;min-width:0}.truncate{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.counts{font-size:11.5px;color:var(--sub)}
+.account-tabs{max-height:415px;overflow:auto;scrollbar-width:thin}
+.account{flex:none}.paper{align-self:start}.list{height:366px}
+.exited{color:#c73533}.warning{color:var(--amber)}
+@media(prefers-color-scheme:dark){:root{--ink:#f6f6f8;--sub:#b5b8c1;--line:#e4e7ff22;--bg:#22242cf0;--paper:#898b981e;--hover:#ffffff10}.exited{color:#ff8178}}
+</style>
+<link rel="stylesheet" href="guide.css">
+<link rel="stylesheet" href="preferences.css">
+<link rel="stylesheet" href="strategy.css">
+<link rel="stylesheet" href="usage.css">
+<link rel="stylesheet" href="tickets.css">
+<link rel="stylesheet" href="attention.css">
+<main id="panel"></main>
+<script src="guide.js"></script>
+<script src="dispatch.js"></script>
+<script src="preferences.js"></script>
+<script src="strategy.js"></script>
+<script src="ghost-config.js"></script>
+<script src="usage.js"></script>
+<script src="tickets.js"></script>
+<script src="attention.js"></script>
+<script>
+const $=id=>document.getElementById(id)
+const icons={layers:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',cube:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10',triangle:'M12 3 2 20h20zM7 12h10l-5 8z',power:'M12 3v9M7 6a8.5 8.5 0 1 0 10 0',refresh:'M20 11a8.5 8.5 0 1 0-2 7M20 4v7h-7',up:'M5 19 19 5M6 5h13v13',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5M12 7v.3'}
+const icon=(name,cls='')=>'<svg class="'+cls+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'"/></svg>'
+Object.assign(icons,{
+ list:'M9 6h12M9 12h12M9 18h12M4 6h.2M4 12h.2M4 18h.2',
+ steer:'M14 2 4 14h7l-1 8 10-13h-8z',
+ ...strategyIcons,
+ chart:'M4 20V9m8 11V4m8 16V12',window:'M3 4h18v16H3zM3 9h18M7 6.5h.3',
+ search:'M17.5 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5',
+ right:'M9 5l7 7-7 7',back:'M15 5l-7 7 7 7',
+ more:'M5 12h.01M12 12h.01M19 12h.01',
+ thread:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10l-5 3v-3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM8 9l2.5 2L8 13.5M13 14h3',
+ copy:'M8 8h11v13H8zM15 5V3H4v13h1',
+ tick:'M4 12l5 5L20 6',double:'M1 12l5 5L17 6M11 16l2 2 10-11',
+ stop:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M9 9h6v6H9z',
+ bell:'M5 16h14l-1.5-3V9a5.5 5.5 0 0 0-11 0v4L5 16zM10 20q2 2 4 0M12 2v1',
+ acknowledged:'M4 12l5 5L20 6',
+ chain:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 1 0 7 7l2-2',
+ wifi:'M2 8.2a16 16 0 0 1 20 0M5.5 12a11 11 0 0 1 13 0M9 15.7a5 5 0 0 1 6 0M12 19h.01',
+ toggles:'M6 3.5h12a3.5 3.5 0 0 1 0 7H6a3.5 3.5 0 0 1 0-7M6 13.5h12a3.5 3.5 0 0 1 0 7H6a3.5 3.5 0 0 1 0-7M6.5 6.6v.8m11 9.2v.8',
+ sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4',
+ moon:'M20.5 14.5A9 9 0 0 1 9.5 3.3a9 9 0 1 0 11 11.2Z',
+ running:'M12 3a9 9 0 1 0 9 9 M12 9v6l5-3z M16 4l.1.1M20 8l.1.1',
+ waiting:'M5 3h14M5 21h14M7 3v3c0 3 5 4 5 6s-5 3-5 6v3M17 3v3c0 3-5 4-5 6s5 3 5 6v3',
+ overdue:icons.info,queued:icons.clock,unknown:icons.info,
+ received:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M8 12l3 3 5-6',
+ down:'m5 9 7 7 7-7',pr:'M6 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6v8m0 0a3 3 0 1 0 0 6 3 3 0 1 0 0-6m12 0a3 3 0 1 0 0 6 3 3 0 1 0 0-6v-6q0-5-5-5m2-3-3 3 3 3',
+ exited:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v6M12 16v.5'
+})
+const send=(type,value='')=>window.webkit?.messageHandlers?.menu.postMessage({type,value})
+const escapeText=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const tool=(action,key,label)=>'<button class="tool" data-act="'+action+'" title="'+label+'" aria-label="'+label+'">'+icon(key)+'</button>'
+const labels={acknowledged:'已确认',waiting:'待接单',queued:'排队中',running:'运行中',exited:'已完成未回执',received:'已回执'}
+const tones=['blue','violet','teal','amber']
+const symbols=['layers','cube','triangle','ring']
+const dateFormat=new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
+let live={accounts:[],loading:true},selected=0,filter='all'
+
+function account(i,position){
+ const dot=live.accounts[i]
+ const ranked=manualMode()&&hasStrategy()
+ const known=!dot.error&&dot.tracked>dot.pending
+ const count=n=>known?(dot.pending?n+'?':n):'—'
+ const meter=Array.from({length:dot.capacity||0},(_,slot)=>
+  '<i class="'+(!known?'unknown':slot<dot.running?'busy':'')+'"></i>').join('')
+ const paused=live.browser?.targets.find(d=>d.repo===dot.repo)?.enabled===false
+ const waiting=known&&waitingCount(dot)
+ const overdue=dot.overdue?.length
+ const marker=paused?' · 已暂停新单':dot.error?' · 过期':dot.pending?' · 待核实':''
+ return `<button role="tab" class="account" data-dot="${i}" aria-selected="${!attentionOpen&&selected===i}"
+  title="${escapeText(dot.repo+marker)}${ranked?' · 拖动或按 ↑ ↓ 调整顺序':''}" style="--tone:var(--${tones[i%tones.length]})">
+  <b>${ranked?'<span class="rank">'+(position+1)+'</span>':''}${icon(symbols[i%symbols.length])}<span class="truncate">${escapeText(dot.name)}</span>${ranked?icon('grip','grip'):''}</b>
+  <span class="counts"><span data-filter="running" title="查看全部运行中的派单">运行 <strong>${count(dot.running)}</strong> / ${dot.capacity??'—'}</span>
+  <em data-filter="queued" title="查看全部排队中的派单" class="${known&&dot.queued?'queue':''}">排队 ${count(dot.queued)}</em></span>
+  <span class="meter" aria-hidden="true">${meter}</span>
+  ${waiting?`<small class="waiting"><span data-filter="waiting">待接单 ${waiting}</span>${overdue?` · <span class="overdue" data-filter="overdue">超时 ${overdue}</span>`:''}</small>`:''}
+  ${accountAlerts(dot)}
+  ${dot.error?'<small class="warning">更新失败</small>':paused?'<small>已暂停新单</small>':''}
+ </button>`
+}
+
+function ticket(job,status){
+ const title=escapeText(job.title)
+ const label=labels[status]??'—'
+ const hint=status==='acknowledged'?'提醒已确认，派单仍有效':status==='waiting'?'预计有空位，等待启动':status==='queued'?'预计暂无空位，按派单时间排队':''
+ const timestamp=dateFormat.format(new Date(job.created))
+ const tag='<span class="tag '+status+'">'+label+'</span>'
+ const stopping=job.stopURL&&['waiting','queued','running'].includes(job.status)
+ const duration=job.status==='running'&&job.startedAt?elapsed(job.startedAt):''
+ const detail=stopping?'<span class="warning">已请求停止</span>':duration||'PR #'+job.pr
+ return `<div class="ticket" data-ticket="${escapeText(job.url)}">
+  ${icon(status,status)}<a class="grow" href="${escapeText(job.url)}" title="${title} · ${hint?hint+' · ':''}打开 GitHub 原派单">
+   <div class="subject truncate">${title}</div>
+   <div class="meta">${tag}<i></i>${detail}<i></i><time title="${timestamp}">${timestamp}</time></div>
+  </a><div class="ticket-tools">${sessionLink(job)}${ticketMore}</div></div>`
+}
+
+const ticketMore=`<button class="ticket-tool" data-ticket-act="more" title="更多操作" aria-label="更多操作" aria-haspopup="true">${icon('more')}</button>`
+function sessionLink(job,caption=''){
+ if(!job.session)return ''
+ return `<a class="${caption?'ticket-action':'ticket-tool'}" href="${escapeText(job.session)}" title="打开原 Codex 会话" aria-label="打开原 Codex 会话">${icon('thread')}${caption}</a>`
+}
+
+function overdueCard(job){
+ const title=escapeText(job.title)
+ return `<div class="reminder" data-ticket="${escapeText(job.url)}">
+  <div class="reminder-title"><a class="truncate" href="${escapeText(job.url)}" title="${title} · 打开 GitHub 原派单">${title}</a>${ticketMore}</div>
+  <div class="reminder-actions"><time class="grow" title="${dateFormat.format(new Date(job.created))}">PR #${job.pr} · ${dateFormat.format(new Date(job.created)).split(' ').at(-1)}</time>
+  ${sessionLink(job,'Codex')}<button class="ticket-action confirm" data-ticket-act="ack" title="只关闭提醒，派单仍有效">${icon('tick')}我知道了</button></div>
+ </div>`
+}
+
+function timeline(dot){
+ const hot=url=>!dot.error&&dot.overdue?.includes(url)
+ const all=allTickets(dot)
+ const alerts=all.filter(j=>hot(j.url))
+ const pinned=alerts.length&&['all','waiting','overdue'].includes(filter)
+ const reminders=pinned?`<div class="reminders">
+  <div class="reminder-title"><h2>${icon('bell')}接单超时 · ${alerts.length}</h2>
+  <button class="ticket-action" data-ticket-act="all" title="确认当前账号的所有超时提醒，保留原派单">${icon('double')}全部确认</button></div>
+  <div class="reminder-list">${alerts.map(overdueCard).join('')}</div>
+ </div>`:''
+ // 默认保留最近 12 单，另将所有未回执的已结束任务提前，避免重复显示。
+ const blocked=all.filter(j=>j.status==='exited')
+ const pool=filter==='all'?blocked.concat(dot.items.filter(j=>j.status!=='exited')):all
+ const jobs=pool.filter(j=>!hot(j.url)&&(filter==='all'||ticketStatus(dot,j)===filter))
+ const choices=Object.entries({all:'全部状态',overdue:'接单超时',...labels}).map(([key,label])=>
+  `<option value="${key}" ${filter===key?'selected':''}>${label}</option>`).join('')
+ const empty=dot.error?'请检查网络和 gh 登录状态':pinned?'超时派单已置顶':filter==='all'?'暂无派单':'没有符合条件的派单'
+ return `${reminders}<div class="paper recent">
+  <div class="list-head"><h2>${filter==='all'&&!blocked.length?'最近派单':'派单'} <small>${jobs.length+(pinned?alerts.length:0)}</small></h2>
+  <label class="picker"><select aria-label="筛选状态" id="filter">${choices}</select>${icon('down')}</label></div>
+  <div class="list">${jobs.map(job=>ticket(job,ticketStatus(dot,job))).join('')||'<div class="message">'+empty+'</div>'}</div>
+ </div>`
+}
+
+const commentID=row=>row.dataset.ticket.split('#issuecomment-').at(-1)
+
+function rememberPosition(){
+ const dot=live.accounts[selected]
+ if(guidePage||detailPage||!dot)return
+ if(attentionOpen){
+  const position=live.display.position?.repo===dot.repo?live.display.position:{repo:dot.repo,filter,top:0,offset:0,alertsTop:0}
+  position.attentionTop=document.querySelector('.attention-list')?.scrollTop??0
+  live.display.position=position
+  send('position',position)
+  return
+ }
+ const list=document.querySelector('.list')
+ if(!list)return
+ const top=Math.max(0,list.scrollTop)
+ const row=top>0&&[...list.children].find(el=>el.dataset.ticket&&el.offsetTop+el.offsetHeight>list.offsetTop+top)
+ const position={repo:dot.repo,filter,top,anchor:row?commentID(row):null,
+  offset:row?top+list.offsetTop-row.offsetTop:0,alertsTop:document.querySelector('.reminder-list')?.scrollTop||0}
+ live.display.position=position
+ send('position',position)
+}
+
+function restorePosition(position){
+ if(attentionOpen){
+  document.querySelector('.attention-list').scrollTop=position.attentionTop??0
+  return
+ }
+ const list=document.querySelector('.list')
+ const row=position.anchor&&[...list.children].find(el=>el.dataset.ticket&&commentID(el)===position.anchor)
+ list.scrollTop=row?row.offsetTop-list.offsetTop+position.offset:position.top
+ const alerts=document.querySelector('.reminder-list')
+ if(alerts)alerts.scrollTop=position.alertsTop
+}
+
+function render(reset=false){
+ if(guidePage)return renderGuide()
+ if(detailPage)return renderDetail()
+ const alerts=attentionItems()
+ const opened=!reset&&document.querySelector('.ticket-menu')?.dataset.ticket
+ const left=document.querySelector('.account-tabs')?.scrollTop||0
+ const position=live.display?.position
+ const dot=live.accounts[selected]
+ const actions=tool('refresh','refresh','刷新')+tool('quit','power','退出 DotCrew')
+ const time=live.loading?(dot?.cachedAt?'缓存 '+dot.time+' · 刷新中':'正在刷新…'):dot?.error?(dot.time?'数据过期 · '+dot.time:'更新失败'):dot?dot.time+' 更新':''
+ const unconfigured=live.browser?.targets.length===0&&!live.browser.error
+ const multiple=hasStrategy()
+ const paused=live.browser?.targets.length&&live.browser.targets.every(d=>d.enabled===false)
+ const hint=dot?.error?'读取失败，请检查网络':paused?'所有账号已暂停新单':dot?.pending?dot.pending+' 单待核实':
+    dot?.items.some(item=>item.status==='unknown')?'— 表示状态未核实':''
+ const acknowledged=!attentionOpen&&dot?.acknowledged?.length
+ const shortcut=acknowledged?`<button class="ticket-action" data-ticket-act="acknowledged" title="查看已确认提醒的派单">已确认 ${acknowledged}</button>`:''
+ const content=unconfigured?firstAccount():dot?`<section class="${multiple?'multiple':''}"><aside class="account-rail">${attentionTab(alerts.length)}
+  <div class="account-tabs ${multiple&&manualMode()?'ranked':''}" role="tablist" aria-label="Dot 账号">${sidebarOrder().map(account).join('')}</div></aside>
+  <div class="timeline" role="tabpanel">${attentionOpen?attentionPanel(alerts):timeline(dot)}</div></section>`:
+  '<div class="message">'+(live.loading?'正在读取 GitHub…':'读取失败，请检查账号配置、网络和 gh 登录状态')+'</div>'
+ $('panel').innerHTML=`<header><h1>${icon('layers')}DotCrew</h1>${multiple?strategyTabs():''}<small>${live.clients??'—'} 个客户端</small>${actions}</header>
+  ${multiple?strategyHelp():''}
+  ${content}<footer class="queue-footer">${queueTools(dot&&!unconfigured)}${shortcut}<span class="grow truncate ${dot?.error?'warning':''}" title="${hint}">${attentionOpen?'':hint}</span><span class="updated">${time}</span></footer>`
+ document.querySelector('[data-act=refresh]').disabled=live.loading
+ if(dot&&!unconfigured){
+  if(!reset&&position?.repo===dot.repo&&position.filter===filter)restorePosition(position)
+  document.querySelector('.account-tabs').scrollTop=left
+  if(!left)document.querySelector('.account[aria-selected=true]')?.scrollIntoView({block:'nearest'})
+  // 轮询刷新时仍可继续操作同一条派单，菜单内容跟随最新状态。
+  if(opened){
+   const row=[...document.querySelectorAll('[data-ticket]')].find(el=>el.dataset.ticket===opened)
+   const job=ticketByURL(dot,opened)
+   if(row&&job)showTicketMenu(row.querySelector('[data-ticket-act=more]'),job,dot)
+  }
+ }
+ send('resize',Math.ceil($('panel').getBoundingClientRect().height))
+}
+function selectFilter(value){
+ attentionOpen=false
+ filter=value
+ render(true)
+ rememberPosition()
+}
+function selectAccount(index,status='all'){
+ selected=index
+ selectFilter(status)
+ document.querySelector('.account[aria-selected=true]')?.scrollIntoView({block:'nearest'})
+}
+document.addEventListener('change',e=>{
+ if(e.target.id==='filter')selectFilter(e.target.value)
+})
+document.addEventListener('scroll',e=>{
+ if(e.target.matches?.('.list,.reminder-list,.attention-list'))rememberPosition()
+},true)
+document.addEventListener('click',e=>{
+ const button=e.target.closest('button')
+ if(!button)return
+ const {dot,act}=button.dataset
+ const web=e.target.closest('[data-web]')
+ if(web&&!guidePage)return send('browser',{action:'show',repo:web.dataset.web})
+ if(dot!=null&&!guidePage)selectAccount(Number(dot),e.target.closest('[data-filter]')?.dataset.filter)
+ if(act)send(act)
+})
+document.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||document.querySelector('dialog[open]'))return
+ if(e.target.matches('select'))return
+ if(detailPage)return
+ if(e.key==='Escape')send('close')
+ if(guidePage)return
+ if(!live.accounts.length)return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+  e.preventDefault()
+  const order=sidebarOrder()
+  selectAccount(order[(order.indexOf(selected)+(e.key==='ArrowLeft'?-1:1)+order.length)%order.length])
+ }
+})
+window.openPanel=()=>{
+ closeTicketMenu()
+ document.querySelector('.withdraw-dialog')?.remove()
+ document.querySelector('.ticket-notice')?.remove()
+ cancelSort()
+ if(guidePage==='editor')return
+ if(guidePage==='receipts'&&receiptDraft==='steer'&&!savedMessage){
+  if(!preferenceBusy)requestPreference('sshCheck')
+  return
+ }
+ if(!showResult&&!live.browser?.draft&&guidePage!=='setup')guidePage=''
+ showResult=false
+ render()
+}
+window.setLive=data=>{
+ if(deferUpdate(data))return
+ const previous=live.accounts[selected]?.repo
+ live=data
+ updateUsage()
+ if(['editor','receipts','reminders'].includes(guidePage))return
+ const saved=live.display?.position
+ const repo=previous??saved?.repo
+ const index=live.accounts.findIndex(d=>d.repo===repo)
+ if(index<0){
+  selected=0
+  filter='all'
+  attentionOpen=false
+  render(true)
+  if(repo&&live.accounts.length)rememberPosition()
+  return
+ }
+ selected=index
+ if(!previous){filter=saved.filter;attentionOpen=saved.attentionTop!=null}
+ render()
+}
+render()
+</script>
+</html>

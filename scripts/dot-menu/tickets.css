@@ -1,0 +1,58 @@
+.timeline{display:flex;flex-direction:column;min-width:0;height:411px;gap:7px}
+.timeline .recent{display:flex;flex-direction:column;width:100%;flex:1;min-height:0}
+.timeline .list{height:auto;flex:1;min-height:0}
+.timeline .ticket{gap:2px;padding-block:0;padding-right:0}
+.ticket a.grow{display:block;min-width:0;padding:9px 0}
+.ticket-tools{display:flex;gap:2px;position:absolute;right:0;top:5px}
+.ticket .subject{margin-right:52px}
+.ticket:not(:has(.ticket-tools a)) .subject{margin-right:26px}
+.timeline .meta{font-size:10.7px;white-space:nowrap;gap:3px;overflow:hidden}
+.timeline .meta time{font:inherit;color:inherit}
+.acknowledged{color:var(--sub)}
+.account [data-filter]{cursor:pointer}
+.account [data-filter]:hover{text-decoration:underline;text-underline-offset:3px}
+.ticket-tool,.ticket-action,.reminder-title,.reminder-title h2,.reminder-actions,.ticket-notice,.ticket-menu a,.ticket-menu button{display:flex;align-items:center}
+.ticket-tool{color:var(--sub);justify-content:center;width:24px;height:26px;flex:none;border-radius:7px}
+.ticket-tool svg{width:15px;height:15px}
+.ticket-tool[data-ticket-act=more] svg{stroke-width:2.9;width:17px;height:17px}
+.ticket-action{gap:4px;justify-content:center;border-radius:7px;padding:4px 6px;font-size:11.5px;line-height:16px;color:var(--blue);white-space:nowrap;font-weight:550}
+.ticket-action svg,.reminder-title h2 svg{height:14px;width:14px}
+.ticket-tool:hover,.ticket-action:hover{color:var(--blue);background:var(--hover)}
+.reminders{border-radius:14px;padding:0 10px;flex:none;background:linear-gradient(color-mix(in srgb,var(--amber) 10%,var(--paper)),var(--paper));border:1px solid color-mix(in srgb,var(--amber) 23%,transparent)}
+.reminder-title{justify-content:space-between;gap:4px}
+.reminder-title h2{font-size:12px;color:var(--amber);gap:5px}
+.reminders>.reminder-title{height:35px}
+.reminders>.reminder-title button{margin-right:-5px}
+.reminder-list{max-height:144px;overflow:auto;scrollbar-width:thin}
+.reminder{padding:7px 0;border-top:1px solid var(--line)}
+.reminder-title a{font-size:12.5px;font-weight:560;line-height:19px}
+.reminder-title a:hover{color:var(--blue)}
+.reminder-title .ticket-tool{height:19px}
+.reminder-actions{gap:4px;margin-top:6px}
+.reminder-actions time{font-size:10.5px;white-space:nowrap}
+.reminder-actions .confirm{background:color-mix(in srgb,var(--blue) 10%,var(--paper))}
+.reminder-actions .confirm:hover{background:var(--blue);color:white}
+.ticket-menu{position:fixed;z-index:4;width:196px;border-radius:12px;box-shadow:0 8px 22px #17203b33,0 1px 4px #1522391c;background:#fff;padding:5px;border:1px solid var(--line)}
+.ticket-menu a,.ticket-menu button{width:100%;gap:8px;font-size:12.5px;line-height:18px;padding:6px 8px;border-radius:6px;text-align:left;justify-content:start;color:var(--ink);font-weight:450}
+.ticket-menu [data-ticket-act=withdraw]{color:#c73533}
+.ticket-menu a:hover,.ticket-menu button:hover,.ticket-menu :focus-visible{background:var(--blue);color:white}
+.ticket-menu svg{width:15px;height:15px}
+.ticket-menu hr{border:0;border-top:1px solid var(--line);margin:4px 5px}
+.ticket-menu p{padding:4px 7px 6px;color:var(--sub);font-size:11px;line-height:16px;overflow-wrap:anywhere;max-height:76px;overflow:auto}
+.ticket-notice{position:fixed;bottom:44px;left:50%;transform:translateX(-50%);z-index:3;white-space:nowrap;max-width:94%;background:#192131f5;box-shadow:0 4px 15px #14203f25;color:white;padding:10px 14px;font-size:12px;border-radius:12px;gap:8px}
+.ticket-notice button{color:#9cccff;font-weight:590}
+.ticket-notice svg{width:15px;height:15px}
+.withdraw-dialog{color:var(--ink);background:#fff;width:316px;padding:18px;border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 36px #12182938}
+.withdraw-dialog::backdrop{background:#11182842;backdrop-filter:blur(3px)}
+.withdraw-dialog h2{font-size:15px;margin-bottom:4px}
+.withdraw-dialog p{font-weight:600;margin:9px 0;max-height:90px;overflow:auto;overflow-wrap:anywhere}
+.withdraw-dialog form>div{color:var(--sub);font-size:12px;line-height:1.55}
+.withdraw-dialog footer{border:0;padding:16px 0 0;font-size:13px;color:var(--ink)}
+.withdraw-dialog button{flex:1;background:var(--line);padding:7px}
+.withdraw-dialog button[value=withdraw]{color:white;background:#c73533}
+.withdraw-dialog button:hover{filter:brightness(1.1)}
+footer .ticket-action{margin-block:-5px}
+@media(prefers-color-scheme:dark){
+ .ticket-menu,.withdraw-dialog{background:#303037}
+ .ticket-menu [data-ticket-act=withdraw]{color:#ff8178}
+}

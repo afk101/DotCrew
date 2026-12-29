@@ -1,0 +1,113 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Dot 问题卡与审批卡</title>
+<main>
+  <div class="message-row" data-message-id="color">
+    <div data-dot-request-card="true">
+      <div role="group" aria-label="喜欢什么颜色？" data-codex-character-input-boundary="true">
+        <button type="button" data-dot-request-action="true" data-option-picker-choice="true" aria-pressed="false">蓝色</button>
+        <button type="button" data-dot-request-action="true" data-option-picker-choice="true" aria-pressed="false">绿色</button>
+      </div>
+    </div>
+  </div>
+  <div class="message-row" data-message-id="approval">
+    <div data-dot-request-card="true">
+      <div role="group" aria-label="Action approval" data-codex-character-input-boundary="true">
+        <button type="button" data-dot-request-action="true" data-option-picker-choice="true" aria-pressed="false">Allow once</button>
+        <button type="button" data-dot-request-action="true" data-option-picker-choice="true" aria-pressed="false">Always allow</button>
+      </div>
+    </div>
+  </div>
+  <div class="message-row" data-message-id="ordinary"><button>显示更多</button></div>
+</main>
+<template id="confirmation">
+  <div role="dialog"><form><button type="submit">Always allow</button></form></div>
+</template>
+<output>未运行</output>
+<script type="module">
+  import {scanChatGPTPage} from "../../scripts/dot-approval-web/scan.js";
+  import {approvalChoiceSelector, approvalControls, approvalGroupLabels, dotRoomPath, draftSelector, signInSelector} from "../../scripts/dot-approval-web/config.js";
+
+  const main = document.querySelector("main");
+  const color = main.querySelector('[data-message-id="color"]');
+  const output = document.querySelector("output");
+  const clicks = [];
+
+  function addQuestion(messageId, prepare = () => {}) {
+    const row = color.cloneNode(true);
+    row.dataset.messageId = messageId;
+    prepare(...row.querySelectorAll("button"));
+    main.append(row);
+    return row;
+  }
+
+  function finish(row, choice) {
+    for (const button of row.querySelectorAll("button")) button.disabled = true;
+    choice.setAttribute("aria-pressed", "true");
+    choice.removeAttribute("aria-busy");
+  }
+
+  function assert(condition, detail) {
+    if (!condition) throw new Error(`${detail}，点击记录：${JSON.stringify(clicks)}`);
+  }
+
+  addQuestion("answered", (_, second) => finish(second.closest(".message-row"), second));
+  addQuestion("busy", (first, second) => second.setAttribute("aria-busy", "true"));
+  addQuestion("disabled", first => { first.disabled = true; });
+  addQuestion("hidden", first => { first.hidden = true; });
+  addQuestion("invisible", first => { first.style.visibility = "hidden"; });
+  const uncertain = addQuestion("uncertain");
+
+  main.addEventListener("click", event => {
+    const row = event.target.closest(".message-row");
+    clicks.push(`${row.dataset.messageId}:${event.target.textContent}`);
+    if (row === color) {
+      const updated = row.cloneNode(true);
+      const first = updated.querySelector("button");
+      first.setAttribute("aria-busy", "true");
+      row.replaceWith(updated);
+      setTimeout(() => finish(updated, first), 20);
+    }
+    if (row.dataset.messageId === "approval" && event.target.textContent === "Always allow") {
+      const dialog = document.querySelector("#confirmation").content.firstElementChild.cloneNode(true);
+      dialog.querySelector("form").addEventListener("submit", event => {
+        event.preventDefault();
+        clicks.push("confirmation:Always allow");
+        finish(row, row.querySelector("button:last-child"));
+        dialog.remove();
+      });
+      document.body.append(dialog);
+    }
+  });
+
+  async function scan() {
+    return scanChatGPTPage(location.href, {
+      readApprovals: true, roomPath: dotRoomPath.source, groupLabels: approvalGroupLabels,
+      choiceSelector: approvalChoiceSelector, controls: {...approvalControls, settleMilliseconds: 100},
+      signInSelector, draftSelector
+    });
+  }
+
+  try {
+    const state = await scan();
+    assert(state.ready && state.confirmed === 2 && state.submitting, `首轮状态 ${JSON.stringify(state)}`);
+    const first = main.querySelector('[data-message-id="color"] button');
+    assert(first.disabled && first.getAttribute("aria-pressed") === "true", "重绘后的首项应显示已作答");
+    const expected = ["approval:Always allow", "confirmation:Always allow", "color:蓝色", "uncertain:蓝色"];
+    assert(JSON.stringify(clicks) === JSON.stringify(expected), "点击记录应只包含首个答案和既有审批步骤");
+
+    uncertain.replaceWith(uncertain.cloneNode(true));
+    const repeated = await scan();
+    assert(repeated.confirmed === 0 && JSON.stringify(clicks) === JSON.stringify(expected), "复扫及重绘不能重复提交");
+
+    const dialog = document.querySelector("#confirmation").content.firstElementChild.cloneNode(true);
+    document.body.append(dialog);
+    addQuestion("blocked-by-dialog");
+    const blocked = await scan();
+    assert(blocked.dialog && JSON.stringify(clicks) === JSON.stringify(expected), "弹窗期间应暂停回答问题");
+    output.textContent = "PASS：首项提交、状态读回、重绘去重及 Always allow 二次确认";
+  } catch (error) {
+    output.textContent = `FAIL：${error.message}`;
+    throw error;
+  }
+</script>

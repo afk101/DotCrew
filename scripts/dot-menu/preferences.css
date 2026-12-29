@@ -1,0 +1,29 @@
+.preferences{gap:10px;padding:14px 16px;max-height:462px}
+.preferences .settings-tabs{margin-bottom:3px}
+.preferences .guide-row{padding:10px 12px}
+.preferences .guide-row small{margin-top:2px}
+.preferences .guide-row strong{font-size:13px}
+.preferences .receipt-choice{cursor:pointer}
+.receipt-choice em{font-size:11px;color:var(--sub);font-weight:500;font-style:normal;margin-left:4px}
+.receipt-choice:hover{background:var(--hover)}
+.receipt-choice.chosen{background:color-mix(in srgb,var(--blue) 7%,transparent)}
+.receipt-choice.chosen .guide-badge,.step-index{background:#1564d9;color:#fff}
+.receipt-choice input{margin:0;width:16px;height:16px;accent-color:#1564d9}
+.step-index{width:20px;height:20px;display:grid;place-items:center;border-radius:50%;font-size:11px;font-weight:600}
+.step-index.done{background:color-mix(in srgb,var(--green) 12%,transparent);color:var(--green)}
+.step-index svg{width:14px}
+.pref-row,.preference-footer{display:flex;align-items:center;gap:8px}
+.pref-row strong{flex:1}
+.pref-row span{font-size:12px}
+.pref-row button{font-size:12px}
+.preferences .guide-actions{justify-content:flex-end}
+.connection-fields{display:grid;grid-template-columns:auto 1fr;padding:10px 14px;gap:8px;font-size:12px;border-top:1px solid var(--line)}
+.connection-fields span{color:var(--sub)}
+.connection-fields :is(code,b){text-align:right;font-weight:500;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+.connection-fields code{font-size:11px}
+.preference-footer{padding:12px 16px;line-height:1.55}
+.preference-footer button{white-space:nowrap;font-size:13px;font-weight:550;background:#1564d9;color:white;border-radius:9px;padding:8px 16px}
+.preference-footer button:hover:not(:disabled){background:#1059be}
+#acceptance-minutes{border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:6px;width:76px;text-align:right;color:var(--ink);font:inherit}
+#acceptance-minutes:focus{outline:2px solid var(--blue)}
+#acceptance-minutes:invalid{border-color:var(--amber)}

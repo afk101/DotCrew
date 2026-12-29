@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Dot 网页审批提醒",
+  "version": "0.3.2",
+  "description": "在后台维持 Dot 网页标签，处理网页审批和二次确认。",
+  "permissions": ["alarms", "scripting", "storage"],
+  "optional_permissions": ["nativeMessaging"],
+  "host_permissions": ["https://chatgpt.com/*"],
+  "background": {"service_worker": "watcher.js", "type": "module"},
+  "action": {"default_title": "Dot 网页审批", "default_popup": "popup.html"}
+}

@@ -1,0 +1,14 @@
+#!/bin/zsh -f
+# 仅用于 ChatGPT 的本机 SSH 密钥，普通命令保持原样。
+request=${SSH_ORIGINAL_COMMAND-}
+if [[ -z "$request" ]]; then
+    exec "$SHELL" -l
+fi
+# ChatGPT 用 GNU mv 移动桌面工具的转发套接字。macOS 的 mv 支持 -h，目标为独立的套接字路径。
+case "$request" in
+    *'mv -fT -- '*"/tmp/codex-daemon-$UID/forward-"*'.sock'*"/tmp/codex-daemon-$UID/desktop-"*'.sock'*'app-server proxy'*)
+        request=${request/'mv -fT -- '/'/bin/mv -fh -- '}
+        ;;
+esac
+unset SSH_ORIGINAL_COMMAND
+exec "$SHELL" -c "$request"

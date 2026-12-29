@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Dot 账号信息</title>
+<div class="message-row">
+  <button data-testid="accounts-profile-button">错误的账号</button>
+  <span data-testid="account-plan">Enterprise</span>
+</div>
+<button aria-label="Open profile menu" aria-controls="profile-menu">小林<br>Plus</button>
+<div id="profile-menu">lin@example.com</div>
+<output>未运行</output>
+<script type="module">
+import {visibleAccount} from "../../scripts/dot-approval-web/account.js";
+import {accountSelectors} from "../../scripts/dot-approval-web/config.js";
+const account = visibleAccount(accountSelectors);
+document.querySelector("[aria-controls]").remove();
+const missing = visibleAccount(accountSelectors);
+// 展开的 Dot 侧栏中，透明按钮和头像、昵称、套餐所在的容器并列。
+const row = document.createElement("div");
+row.innerHTML = `<button aria-label="Open profile menu"></button>
+    <div><div><span>JF</span><div><div>示例昵称</div><div>Pro</div></div></div></div>`;
+document.body.append(row);
+const sidebar = visibleAccount(accountSelectors);
+row.lastElementChild.textContent = "新建聊天";
+const unrelated = visibleAccount(accountSelectors);
+document.querySelector("output").textContent =
+    account?.name === "小林" && account.email === "l•••@example.com" && account.plan === "Plus" && !missing &&
+    sidebar?.name === "示例昵称" && sidebar.plan === "Pro" && !unrelated?.name
+    ? "PASS 兼容侧栏与按钮，遮盖邮箱，跳过聊天内容和无关文字" : "FAIL " + JSON.stringify({account,missing,sidebar,unrelated});
+</script>

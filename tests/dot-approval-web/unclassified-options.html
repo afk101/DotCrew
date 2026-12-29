@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>未分类选项不代表授权</title>
+<!-- 只含虚构的颜色问题。用静态服务器打开本页即可验证，不需要安装扩展或登录。 -->
+<main>
+  <div class="message-row" data-message-id="color">
+    <div role="group" aria-label="示例：喜欢什么颜色？">
+      <button data-option-picker-choice>蓝色</button><button data-option-picker-choice>绿色</button>
+    </div>
+  </div>
+  <div class="message-row" data-message-id="answered">
+    <div role="group" aria-label="示例：已回答">
+      <button data-option-picker-choice aria-pressed="true" disabled>红色</button>
+      <button data-option-picker-choice disabled>白色</button>
+    </div>
+  </div>
+  <div class="message-row" data-message-id="unavailable">
+    <div role="group" aria-label="示例：第一项不可选">
+      <button data-option-picker-choice disabled>紫色</button><button data-option-picker-choice>橙色</button>
+    </div>
+  </div>
+  <div class="message-row" data-message-id="ordinary"><button>显示更多</button></div>
+</main>
+<output>未运行</output>
+<script type="module">
+  import {scanChatGPTPage} from "../../scripts/dot-approval-web/scan.js";
+  import {approvalChoiceSelector, approvalControls, approvalGroupLabels, dotRoomPath, draftSelector, signInSelector} from "../../scripts/dot-approval-web/config.js";
+
+  const main = document.querySelector("main");
+  const result = document.querySelector("output");
+  let clicks = 0;
+  main.addEventListener("click", () => { clicks += 1; }, true);
+  try {
+    // 用实际扫描入口，不把这些示例标签当作已核实的网站问题卡标记。
+    for (let round = 0; round < 3; round++) {
+      if (round === 1) {
+        const row = main.firstElementChild;
+        row.replaceWith(row.cloneNode(true));
+      }
+      const state = await scanChatGPTPage(location.href, {
+        readApprovals: true, roomPath: dotRoomPath.source, groupLabels: approvalGroupLabels,
+        choiceSelector: approvalChoiceSelector, controls: approvalControls, signInSelector, draftSelector
+      });
+      if (!state?.ready || state.pending !== 0 || state.confirmed !== 0 || clicks !== 0) {
+        throw new Error(`第 ${round + 1} 轮：${JSON.stringify(state)}；点击 ${clicks} 次`);
+      }
+    }
+    result.textContent = "PASS：首次扫描、局部重绘、再次扫描均未点击或确认。";
+  } catch (error) {
+    result.textContent = String(error);
+    throw error;
+  }
+</script>

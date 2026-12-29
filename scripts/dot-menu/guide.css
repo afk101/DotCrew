@@ -1,0 +1,95 @@
+.guide-entry,.guide-nav,.guide-row,.guide-actions,.guide-step,.guide-steps,.sketch,.guide-back{display:flex;align-items:center;gap:7px}
+.guide-entry,.guide-back,.guide-link{color:var(--blue);font-weight:550;white-space:nowrap;padding:4px 6px}
+.guide-entry{margin:-4px -6px;font-size:12px;margin-right:1px}
+.guide-back svg{width:14px}
+.guide-nav{padding:12px 13px;border-bottom:1px solid var(--line)}
+.guide-nav h1{font-size:14px;flex:1;text-align:center}
+.guide-back,.guide-nav>small{width:84px}
+.guide-nav>small{text-align:right;padding-right:5px}
+.guide{max-height:495px;overflow:auto;scrollbar-width:thin;padding:17px;display:grid;gap:11px;align-content:start}
+.guide .profile-list{max-height:175px;overflow:auto;scrollbar-width:thin}
+.profile-list .guide-row{padding-block:8px}
+.guide>*{min-width:0}
+.guide h2{font-size:18px;letter-spacing:-.35px;margin-bottom:5px}
+.guide p,.guide small{font-size:12px;line-height:1.65;color:var(--sub);overflow-wrap:anywhere}
+.guide :is(p,small).alert{color:var(--amber)}
+.guide .paper{padding:0}
+.guide-row{width:100%;padding:13px 12px;text-align:left;gap:10px}
+.guide-row strong,.guide-row small{display:block}
+.guide-row strong{font-weight:590}
+.guide-row+.guide-row,.guide-card+.guide-card,.guide-actions{border-top:1px solid var(--line);border-radius:0}
+.guide-badge{height:31px;width:31px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--tone) 12%,transparent);color:var(--tone);font-weight:650}
+.guide-badge svg{width:17px;height:17px}
+.guide button.primary,.guide button.secondary{width:100%;font-weight:550;font-size:13px;border-radius:10px;padding:10px}
+.guide button.primary{color:white;background:#1564d9}
+.guide button.primary:hover{background:#1059be}
+.welcome{justify-items:center;text-align:center;padding:18px 42px 28px;gap:14px}
+.welcome .welcome-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:color-mix(in srgb,var(--blue) 10%,transparent);color:var(--blue)}
+.welcome-icon svg{width:25px;height:25px}
+.welcome p{max-width:268px;text-wrap:balance}
+.welcome button.primary{width:auto;padding-inline:22px}
+.guide button.secondary{border:1px solid var(--line);background:var(--paper)}
+.guide button.secondary:hover{color:var(--blue)}
+.guide-actions{padding:5px 8px;font-size:12px;gap:3px}
+.guide-actions .grow{text-align:right}
+.guide-actions .guide-link{padding:6px}
+.guide-actions button.danger,.guide button.danger{color:#c73533}
+.guide-actions button.minor{color:var(--sub)}
+.guide-step{gap:5px;font-size:12px;font-weight:520;white-space:nowrap}
+.guide-steps{gap:4px;margin-bottom:1px}
+.guide-steps i{height:4px;border-radius:3px;flex:1;background:var(--line)}
+.guide-steps i.on{background:var(--blue)}
+.guide .eyebrow{font-weight:570;color:var(--blue);display:block;margin-bottom:4px}
+.sketch{border:1px solid var(--line);background:var(--paper);padding:12px;border-radius:12px;gap:8px;color:var(--sub);font-size:11px;justify-content:center}
+.sketch b{font-weight:540;color:var(--ink);white-space:nowrap}
+.sketch i{background:#236ad7;border-radius:12px;padding:3px 8px;color:white;font-style:normal}
+.sketch .switch{width:28px;height:16px;padding:2px}
+.sketch .switch:after{content:"";display:block;margin-left:auto;height:12px;width:12px;background:white;border-radius:50%}
+.sketch .outlined{border:1px solid var(--line);border-radius:12px;padding:4px 8px;color:var(--blue)}
+.guide a{color:var(--blue)}
+@media(prefers-color-scheme:dark){.guide-actions button.danger,.guide button.danger{color:#ff8178}}
+
+.settings-tabs{display:flex;background:var(--line);border-radius:10px;padding:3px;gap:3px}
+.settings-tabs button{flex:1;padding:6px;font-size:12px;font-weight:550;color:var(--sub)}
+.settings-tabs .active{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px #0001}
+.dispatch-list,.editor .paper{overflow:visible}
+.dispatch-list .guide-actions{padding:4px 8px 5px 14px}
+.dispatch-list .guide-actions .grow,.editor .guide-actions .grow{text-align:left}
+.dispatch-list .guide-row{padding-bottom:10px}
+.dispatch-list .guide-step{font-size:11px}
+.editor{margin:0}
+.field{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;font-weight:550}
+.field+.field{border-top:1px solid var(--line);flex-wrap:wrap}
+.field :is(input,select){min-width:0;font:inherit;font-weight:400;color:var(--ink);background:none;border:none}
+.field input:not([type=checkbox]){flex:1;text-align:right;padding:4px}
+.field select,.field #repo{width:100%;padding:7px 10px;background:var(--hover);border-radius:8px;appearance:auto;text-align:left}
+.field strong{font-weight:450}
+.editor .guide-actions{justify-content:space-between;padding:6px 8px 6px 14px}
+.editor .setup-help{padding:0 2px}
+.copy-rules{display:flex;gap:8px;margin:2px 0 7px}
+.copy-rules button.secondary{font-size:12px;padding:7px}
+.setup-help .guide-link{padding-right:0}
+.editor .setup-help .guide-actions{border:none;padding:0 0 3px;font-size:13px}
+.editor .verified{color:var(--green)}
+.switch-field{padding-bottom:4px}
+.switch-field+p{padding:0 14px 12px}
+.switch-field input{appearance:none;flex:none;position:relative;border-radius:24px;background:#8c8c9566;width:36px;height:22px;margin:0;cursor:pointer}
+.switch-field input:checked{background:#1564d9}
+.switch-field input:disabled{cursor:default;opacity:.6}
+.switch-field input:before{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #0002;transition:transform .14s ease-out}
+.switch-field input:checked:before{transform:translateX(14px)}
+@media(prefers-reduced-motion:reduce){.switch-field input:before{transition:none}}
+#check-result,.editor .verified,.guide .saved-feedback{display:flex;align-items:center;gap:5px}
+#check-result{flex-wrap:wrap;gap:10px}
+.editor .verified,.guide .saved-feedback{color:var(--green);font-weight:550}
+#check-result svg,.saved-feedback svg{width:14px;height:14px}
+.guide .saved-feedback{padding:0 4px}
+.editor :is(input,select):focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:6px}
+.editor input[role=switch]:focus-visible{border-radius:22px}
+.editor .field input[role=switch]:focus-visible:before{transition:none}
+@media(hover:hover) and (pointer:fine){
+ .guide button.primary{transition:background-color .12s ease-out,transform .12s ease-out}
+ .guide button.primary:active:not(:disabled){transform:scale(.985);background:#0c4baf}
+ .guide button.primary:disabled{cursor:progress}
+}
+@media(prefers-reduced-motion:reduce){.guide button.primary:active:not(:disabled){transform:none}}

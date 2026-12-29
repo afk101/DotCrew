@@ -1,0 +1,93 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Dot 两个开关</title>
+<main></main>
+<output>未运行</output>
+<script type="module">
+import {scanChatGPTPage} from "../../scripts/dot-approval-web/scan.js";
+import {actionDefaults, approvalChoiceSelector, approvalControls, approvalGroupLabels, signInSelector, draftSelector} from "../../scripts/dot-approval-web/config.js";
+
+const root = document.querySelector("main");
+let saved = {};
+window.chrome ??= {};
+chrome.storage = {local: {get: async defaults => ({...defaults, ...saved})}};
+function scan() {
+    return scanChatGPTPage(location.href, {
+        readApprovals: true, actionDefaults, controls: approvalControls, groupLabels: approvalGroupLabels,
+        choiceSelector: approvalChoiceSelector, signInSelector, draftSelector
+    });
+}
+
+async function skipAmbiguous(labels) {
+    saved = {autoAllow: true, autoAnswer: true};
+    root.innerHTML = `<div class="message-row"><div role="group" aria-label="操作审批">
+        ${labels.map(label => `<button data-option-picker-choice>${label}</button>`).join("")}
+    </div></div>`;
+    let clicks = 0;
+    root.firstElementChild.onclick = () => clicks++;
+    const result = await scan();
+    if (clicks || result.approvals !== 1) throw Error(JSON.stringify({labels,clicks,result}));
+}
+
+async function run(allow, answer, label, confirmation = label, interrupt = false) {
+    saved = {autoAllow: allow, autoAnswer: answer};
+    root.innerHTML = `<div class="message-row" data-message-id="a">
+        <div role="group" aria-label="Action approval"><button data-option-picker-choice><span class="message-bubble-label">${label}</span></button>
+            <button data-option-picker-choice>允许一次</button>
+            <button data-option-picker-choice>允许你的 dot 访问此应用</button>
+            <button data-option-picker-choice>拒绝</button>
+        </div></div>
+        <div class="message-row" data-message-id="q${label}${confirmation}${allow}${answer}${interrupt}"><div data-dot-request-card="true">
+        <div role="group" aria-label="选择" data-codex-character-input-boundary="true">
+        <button type="button" data-dot-request-action="true" data-option-picker-choice="true" aria-pressed="false">第一项</button>
+        </div></div></div>`;
+    const [card, ...others] = root.querySelectorAll('[aria-label="Action approval"] button');
+    const first = root.querySelector("[data-dot-request-action]");
+    let clicks = "";
+    for (const button of others) button.onclick = () => { clicks += "wrong"; };
+    function finish(button) {
+        button.disabled = true;
+        button.setAttribute("aria-pressed", "true");
+    }
+    function finishCard() {
+        finish(card);
+        for (const button of others) button.disabled = true;
+    }
+    card.onclick = () => {
+        clicks += "A";
+        if (!confirmation) return finishCard();
+        if (interrupt) saved.autoAllow = false;
+        const dialog = document.createElement("dialog");
+        dialog.innerHTML = `<form><button type="submit">${confirmation}</button></form>`;
+        dialog.querySelector("form").onsubmit = event => {
+            event.preventDefault();
+            clicks += "C";
+            finishCard();
+            dialog.remove();
+        };
+        root.append(dialog);
+        dialog.showModal();
+    };
+    first.onclick = () => { clicks += "Q"; finish(first); };
+    const result = await scan();
+    const approval = confirmation ? "AC" : "A";
+    const expected = interrupt ? "A" : (allow ? approval : "") + (answer ? "Q" : "");
+    if (clicks !== expected || result.approvals !== Number(!allow || interrupt) ||
+        result.questions !== Number(!answer || interrupt) || result.dialog !== interrupt) {
+        throw Error(JSON.stringify({label,confirmation,allow,answer,interrupt,clicks,expected,result}));
+    }
+}
+try {
+    await run(true,true,"始终允许",null);
+    for (const label of ["Always allow", "始终允许"]) {
+        for (const allow of [false,true]) for (const answer of [false,true]) await run(allow,answer,label);
+        await run(true,true,label,label,true);
+    }
+    await run(true,true,"Always allow","始终允许");
+    await skipAmbiguous(["允许一次", "允许你的 dot 访问此应用", "不始终允许", "拒绝"]);
+    await skipAmbiguous(["始终允许", "Always allow"]);
+    document.querySelector("output").textContent = "PASS 中英文审批卡、四种开关组合及二次确认前关闭";
+} catch (error) {
+    document.querySelector("output").textContent = "FAIL " + error.message;
+}
+</script>

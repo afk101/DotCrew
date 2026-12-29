@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>Dot 网页审批</title>
+<link rel="stylesheet" href="popup.css">
+<main>
+  <aside id="connect" hidden>
+    <strong id="pairTitle">连接 DotCrew</strong>
+    <p id="pairInfo">允许插件向本机菜单栏报告登录状态和两个开关。账号、密码和对话内容不会发送。</p>
+    <button id="pair">允许连接菜单栏</button>
+  </aside>
+  <header><span class="ghost" aria-hidden="true"></span>Dot 网页审批 <span id="state" role="status">待检查</span></header>
+  <section class="identity">
+    <div id="avatar" aria-hidden="true">D</div>
+    <div class="grow">
+      <strong id="name">ChatGPT 账号</strong>
+      <p id="meta">正在读取账号信息…</p>
+      <p id="binding" hidden></p>
+    </div>
+  </section>
+  <div class="metrics">
+    <div><span>待审批</span><b id="approvals">—</b></div>
+    <div><span>待回答</span><b id="questions">—</b></div>
+    <div><span>上次检查</span><b id="time">—</b></div>
+  </div>
+  <p id="notice" role="status" hidden></p>
+  <section class="actions">
+    <label><span>自动允许<small>点击「始终允许」及对应的二次确认</small></span>
+      <input type="checkbox" role="switch" aria-label="自动允许" id="autoAllow" disabled></label>
+    <label><span>自动选选项<small>提交问题的第一项，首项不可用时跳过</small></span>
+      <input type="checkbox" role="switch" aria-label="自动选选项" id="autoAnswer" disabled></label>
+  </section>
+  <p id="feedback" role="status">设置仅对当前 Chrome 资料生效</p>
+  <footer><button id="inspect">立即检查</button><button id="show">打开 Dot ↗</button></footer>
+</main>
+<script type="module" src="popup.js"></script>
+</html>
