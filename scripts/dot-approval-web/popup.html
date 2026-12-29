@@ -6,7 +6,7 @@
 <main>
   <aside id="connect" hidden>
     <strong id="pairTitle">连接 DotCrew</strong>
-    <p id="pairInfo">允许插件向本机菜单栏报告登录状态和两个开关。账号、密码和对话内容不会发送。</p>
+    <p id="pairInfo">允许本机菜单栏读取网页状态、待办、阻塞告警和规则核对结果，并在你点击时向该 Dot 回复或更新规则。</p>
     <button id="pair">允许连接菜单栏</button>
   </aside>
   <header><span class="ghost" aria-hidden="true"></span>Dot 网页审批 <span id="state" role="status">待检查</span></header>
@@ -32,6 +32,7 @@
   </section>
   <p id="feedback" role="status">设置仅对当前 Chrome 资料生效</p>
   <footer><button id="inspect">立即检查</button><button id="show">打开 Dot ↗</button></footer>
+  <details id="logs"><summary>今日日志</summary><pre id="entries"></pre></details>
 </main>
 <script type="module" src="popup.js"></script>
 </html>

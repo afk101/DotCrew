@@ -31,6 +31,10 @@ extension MenuConfig {
     static let preferredPositionKey = "NSStatusItem Preferred Position "
     static let chromeID = "com.google.Chrome"
     static let extensionPage = "chrome://extensions/"
+    static let extensionFolder = "dot-approval-web"
+    static let logFile = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+        "Library/Logs/DotCrew/today.log")
+    static let logLimit = 2 * 1024 * 1024
     static let approvalInstaller = "dot-approval.sh"
     static let fleetFile = settings.deletingLastPathComponent().appendingPathComponent("fleet.json")
     static let homesDirectory = settings.deletingLastPathComponent().appendingPathComponent("homes", isDirectory: true)
@@ -39,6 +43,8 @@ extension MenuConfig {
     static let defaultProfile = "default"
     static let launchChecks = 30
     static let launchDelay: UInt64 = 500_000_000
+    static let commandLifetime = 45.0
+    static let resultPoll: UInt64 = 350_000_000
     static let memoryCommand = "/bin/ps"
 }
 

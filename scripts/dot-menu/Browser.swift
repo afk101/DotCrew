@@ -43,23 +43,36 @@ struct ExtensionInfo: Decodable {
 }
 
 struct ChromeProfile: Encodable, Equatable {
+    enum Issue: String, Encodable { case missing, disabled, wrongDirectory }
     let id: String
     let name: String
     let installed: Bool
+    let issue: Issue?
 
     private static func read(_ file: URL) -> [String: Any]? {
         guard let data = try? Data(contentsOf: file) else { return nil }
         return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
     }
 
-    private static func hasExtension(at directory: URL, id: String) -> Bool {
+    static func extensionIssue(profile: String, id: String) -> Issue? {
+        let directory = MenuConfig.chrome.appendingPathComponent(profile)
+        var issue = Issue.missing
         for filename in ["Secure Preferences", "Preferences"] {
             let data = read(directory.appendingPathComponent(filename))
             let extensions = data?["extensions"] as? [String: Any]
-            let settings = extensions?["settings"] as? [String: Any]
-            if settings?[id] != nil { return true }
+            guard let settings = extensions?["settings"] as? [String: [String: Any]] else { continue }
+            if let entry = settings[id] {
+                let reasons = entry["disable_reasons"]
+                if entry["state"] as? Int == 0 || (reasons as? Int ?? 0) != 0 ||
+                    (reasons as? [Any])?.isEmpty == false { return .disabled }
+                return nil
+            }
+            // 同名的旧目录会生成不同的扩展 ID，不能用它打开本次注册的连接页。
+            if settings.values.contains(where: { ($0["path"] as? NSString)?.lastPathComponent == MenuConfig.extensionFolder }) {
+                issue = .wrongDirectory
+            }
         }
-        return false
+        return issue
     }
 
     static func list(extensionID: String) -> [ChromeProfile] {
@@ -69,8 +82,9 @@ struct ChromeProfile: Encodable, Equatable {
         return cache.keys.sorted().compactMap { id in
             let directory = MenuConfig.chrome.appendingPathComponent(id)
             guard FileManager.default.fileExists(atPath: directory.path) else { return nil }
+            let issue = extensionIssue(profile: id, id: extensionID)
             return ChromeProfile(id: id, name: cache[id]?["name"] as? String ?? id,
-                                 installed: hasExtension(at: directory, id: extensionID))
+                                 installed: issue == nil, issue: issue)
         }
     }
 }
@@ -123,9 +137,18 @@ struct BrowserState: Encodable, Equatable {
         if process.terminationStatus != 0 { throw CocoaError(.executableLoad) }
     }
 
-    private func open(_ url: String, profile: String) throws {
+    private func open(_ url: String, profile: String, background: Bool = false) throws {
         guard profiles.contains(where: { $0.id == profile }) else { throw CocoaError(.fileNoSuchFile) }
-        try run("/usr/bin/open", ["-n", "-b", MenuConfig.chromeID, "--args", "--profile-directory=" + profile, url])
+        try run("/usr/bin/open", (background ? ["-g"] : []) + ["-n", "-b", MenuConfig.chromeID, "--args", "--profile-directory=" + profile, url])
+    }
+
+    func runCommand(_ command: WebCommand, link: ChromeLink) throws {
+        let info = try ExtensionInfo.load()
+        guard ChromeProfile.extensionIssue(profile: link.profile, id: info.id) == nil else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        try JSONEncoder().encode(command).write(to: WebCommand.file(command.id), options: .atomic)
+        try open(info.origin + "command.html?" + command.id.uuidString, profile: link.profile, background: true)
     }
 
     @MainActor mutating func apply(_ request: [String: String]) throws {
@@ -147,7 +170,9 @@ struct BrowserState: Encodable, Equatable {
         case "cancel": draft = nil
         case "reconnect":
             guard let link = settings.links.first(where: { $0.repo == repo }) else { return }
-            draft = ChromeLink(repo: repo, name: link.name, profile: link.profile, profileName: link.profileName)
+            let installed = profiles.first(where: { $0.id == link.profile })?.installed == true
+            draft = ChromeLink(repo: repo, name: link.name, profile: link.profile, profileName: link.profileName,
+                               step: installed ? "login" : "install")
         case "remove":
             settings.links.removeAll { $0.repo == repo }
         case "chrome":
@@ -161,6 +186,7 @@ struct BrowserState: Encodable, Equatable {
             return
         case "settings", "show":
             guard let link = settings.links.first(where: { $0.repo == repo }) else { return }
+            guard ChromeProfile.extensionIssue(profile: link.profile, id: info.id) == nil else { return }
             try open(info.origin + "popup.html?" + (action == "show" ? "show" : "settings"), profile: link.profile)
             return
         case "login", "next", "extensions", "pair":
@@ -170,7 +196,7 @@ struct BrowserState: Encodable, Equatable {
             } else if action == "extensions" {
                 try open(MenuConfig.extensionPage, profile: profile.id)
                 if !profile.installed { draft?.step = "install" }
-            } else if action == "pair" || profile.installed {
+            } else if ChromeProfile.extensionIssue(profile: profile.id, id: info.id) == nil {
                 draft?.step = "connect"
                 try open(info.origin + "popup.html?connect=" + current.token.uuidString, profile: profile.id)
             } else {

@@ -21,14 +21,22 @@ function guideEntry(){
  return entry
 }
 
+function installHelp(p){
+ if(p.issue==='wrongDirectory')return ['插件目录不匹配','请先停用这份资料里的旧版「Dot 网页审批提醒」，再加载 Finder 标出的文件夹。']
+ if(p.issue==='disabled')return ['插件已停用','请在扩展管理页启用「Dot 网页审批提醒」，再点一次重新加载。']
+ return ['尚未检测到插件','请在当前资料中加载 Finder 标出的整个 dot-approval-web 文件夹。']
+}
+
 function guideStatus(link,p,report){
  if(!p)return ['资料已移除','请重新选择 Chrome 个人资料','replace','重新选择']
+ if(!p.installed)return [...installHelp(p),'reconnect','修复连接']
  if(report?.kind==='ready'){
   const time=new Date(report.checked).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})
   if(report.approvals==null||report.questions==null)return ['已连接',time+' 检查 · 请在 Chrome 重新加载插件以显示待办数量','settings','账号与开关']
   return ['已连接',time+' 检查 · 自动允许 '+(report.autoAllow?'开':'关')+' · 自动选选项 '+(report.autoAnswer?'开':'关'),'settings','账号与开关']
  }
  if(report?.kind==='login')return ['需要登录','请在此资料的 Dot 标签里登录 ChatGPT','show','去登录 ↗']
+ if(report?.kind==='loading')return ['正在加载','正在等 Dot 消息显示，稍后会自动复查','show','打开 Dot ↗']
  if(report?.kind==='permission')return ['缺少权限','在插件中允许访问 chatgpt.com，再点「立即检查」','settings','允许站点访问']
  if(!report)return ['待检查','插件暂未回应，请确认扩展已启用并重新连接','reconnect','重新连接']
  return ['待检查',report?.kind==='offline'?'网络已断开，恢复后会继续检查':'请检查插件是否启用，并打开唯一的 Dot 主对话','settings','重新检查']
@@ -107,10 +115,14 @@ function setupPage(b,d){
   guideButton('login','打开此资料登录 ↗','primary')+
   guideButton('next','已登录，下一步','secondary')+
   '<p>等待插件连接。回来后点菜单栏的小幽灵继续。</p>'
- if(d.step==='install')return guideText('加载网页审批插件','在扩展管理页按下图操作。选取 Finder 标出的整个 dot-approval-web 文件夹。每份资料都使用同一个目录。')+
-  '<div class="sketch"><b>开发者模式</b><i class="switch"></i>→<b class="outlined">加载已解压的扩展程序</b></div>'+warning+
+ if(d.step==='install'){
+  if(p.installed)return guideText('已检测到插件','当前资料已启用正确目录的插件。')+warning+guideButton('pair','连接菜单栏 ↗','primary')
+  const disabled=p.issue==='disabled'
+  return guideText(...installHelp(p))+
+  (disabled?'':'<div class="sketch"><b>开发者模式</b><i class="switch"></i>→<b class="outlined">加载已解压的扩展程序</b></div>')+warning+
   guideButton('extensions','打开扩展管理页 ↗','primary')+guideButton('finder','在 Finder 显示插件目录','secondary')+
-  guideButton('pair',p.installed?'已检测到插件，连接菜单栏 ›':'已加载，连接菜单栏 ›')
+  guideButton('pair','重新检测插件')
+ }
  return guideText('允许插件连接菜单栏','在打开的页面点「允许连接菜单栏」，再按 Chrome 提示允许。完成后回到小幽灵查看结果。')+
   '<div class="sketch"><b>允许连接菜单栏</b>→<i>允许</i>→<b>已连接</b></div>'+
   '<p>连接后 Mac 会在登录桌面及 Chrome 退出后自动唤起已关联的资料。账号和聊天内容留在浏览器。</p>'+
@@ -125,7 +137,11 @@ function renderGuide(){
  if(guidePage==='editor')return renderEditor()
  const b=live.browser
  if(guidePage==='setup'&&!b.draft){guidePage='accounts';showResult=true}
- const d=guidePage==='setup'?b.draft:null
+ let d=guidePage==='setup'?b.draft:null
+ if(d&&['login','connect'].includes(d.step)){
+  const p=profileOf(d)
+  if(p&&!p.installed&&(d.step==='connect'||p.issue!=='missing'))d={...d,step:'install'}
+ }
  const step=setupSteps.indexOf(d?.step??guidePage)
  const heading=step<0?'设置':'关联 Chrome 资料'
  const progress=step<0?'':`<div class="guide-steps">${setupSteps.map((_,i)=>`<i class="${i<=step?'on':''}"></i>`).join('')}</div>`

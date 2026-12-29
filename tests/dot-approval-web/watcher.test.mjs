@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {dotLandingPage, dotTabKey, dotURLKey, pollAlarm} from "../../scripts/dot-approval-web/config.js";
+import {dotLandingPage, dotTabKey, dotURLKey, logKey, pollAlarm, retryAlarm} from "../../scripts/dot-approval-web/config.js";
 
 const roomURL = `${dotLandingPage}/example~room`;
 const loginURL = "https://chatgpt.com/auth/login?next=/dots";
@@ -83,6 +83,21 @@ async function launchWatcher({tabs, windows, stored = {}, pending = ready, alarm
     await import(`../../scripts/dot-approval-web/watcher.js?instance=${instance}`);
     return {browser, history, listeners, settle};
 }
+
+test("返回 Dot 原会话时复用已保存的地址，不覆盖正在编辑的其他聊天", async () => {
+    const chat = {...regularTab};
+    const dot = {...regularTab, id:2, url:roomURL, active:false};
+    const {browser, history, listeners, settle} = await launchWatcher({
+        tabs:[chat,dot], windows:[{...regularWindow}], stored:{[dotURLKey]:roomURL}
+    }, "original");
+    browser.session[dotTabKey] = chat.id;
+    await listeners.click();
+    await settle();
+    assert.equal(chat.url, regularTab.url);
+    assert.deepEqual(history.updated,[{id:dot.id,active:true}]);
+    assert.deepEqual(history.opened,[]);
+    assert.equal(browser.session[dotTabKey],dot.id);
+});
 
 test("启动和关页后自动补开 Dot，保留普通 ChatGPT 标签与焦点", async () => {
     const chat = {...regularTab};
@@ -253,7 +268,7 @@ test("更新扩展后替换旧周期，定时检查和后台重载使用同一�
 
     listeners.installed();
     await settle();
-    assert.equal(alarms.size, 1);
+    assert.deepEqual([...alarms.keys()].sort(), [pollAlarm, logKey].sort());
     const alarm = alarms.get(pollAlarm);
     assert.equal(alarm.periodInMinutes, 10);
     assert.equal(history.reads.length, 1);
@@ -325,6 +340,33 @@ test("登录在 Dot 标签内等待，完成后恢复检查且不抢占焦点", 
     assert.deepEqual(history.reloaded, [dot.id]);
     assert.equal(chat.active, true);
     assert.deepEqual(history.windowUpdates, []);
+});
+
+test("主会话加载时自动复查一次，恢复后不重载，持续空白才提示用户", async () => {
+    const dot = {...regularTab, url:roomURL};
+    const alarms = new Map();
+    const blank = {...ready, ready:false};
+    const {browser, history, listeners, settle} = await launchWatcher({
+        tabs:[dot], windows:[regularWindow], pending:blank, alarms
+    }, "loading");
+    listeners.startup();
+    await settle();
+    const status = () => browser.session.dotStatus.kind;
+    assert.equal(status(),"loading");
+    const retry = alarms.get(retryAlarm);
+    assert.ok(retry && !retry.periodInMinutes);
+    browser.pending = ready;
+    listeners.alarm(retry);
+    await settle();
+    assert.equal(status(),"ready");
+    assert.deepEqual(history.reloaded,[]);
+    browser.pending = blank;
+    listeners.updated(dot.id, {status:"complete"}, dot);
+    await settle();
+    listeners.alarm(retry);
+    await settle();
+    assert.equal(status(),"waiting");
+    assert.match(browser.title,/消息/);
 });
 
 test("插件面板区分待审批和待回答，登录失效后隐藏旧计数，手动复查恢复", async () => {

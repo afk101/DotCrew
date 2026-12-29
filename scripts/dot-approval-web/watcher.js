@@ -1,9 +1,11 @@
 import {
     statusKey, actionDefaults, approvalChoiceSelector, approvalControls, approvalGroupLabels, chatgptTabPattern, dotEntryPath, dotLandingPage, dotRoomPath,
-    dotSite, dotTabKey, dotURLKey, draftSelector, pollAlarm, pollIntervalMinutes, signInPath, signInSelector, verifiedDotTabKey
+    dotSite, dotTabKey, dotURLKey, draftSelector, pollAlarm, pollIntervalMinutes, retryAlarm, retryDelayMinutes,
+    signInPath, signInSelector, verifiedDotTabKey, linkKey, logKey
 } from "./config.js";
 import {scanChatGPTPage} from "./scan.js";
 import {syncMenu} from "./menu.js";
+import {record} from "./log.js";
 
 function isChatGPTPage(url) {
     return url?.startsWith(`${dotSite}/`) === true;
@@ -64,13 +66,17 @@ async function openDotTab(url) {
 async function report(badge, title, kind = "waiting", state) {
     const previous = (await chrome.storage.session.get(statusKey))[statusKey];
     const status = {
-        kind, title, checked: Date.now(),
+        kind, title, checked: Date.now(), version:chrome.runtime.getManifest?.().version,
         success: state?.ready ? Date.now() : previous?.success,
+        room: state?.room, items: state?.items, updates: state?.updates,
         approvals: state?.approvals, questions: state?.questions, attention: Boolean(state?.dialog || state?.submitting)
     };
     await chrome.storage.session.set({[statusKey]: status});
     // 未连接或菜单栏暂时不可用时，不阻塞扫描。
-    void syncMenu().catch(() => {});
+    const event = status.attention ? "dialog" : state?.pending ? "pending" :
+        state?.confirmed ? "confirmed" : state?.hasDraft ? "draft" : kind;
+    void record(event);
+    void syncMenu().catch(() => record("syncFailed"));
     await Promise.all([chrome.action.setBadgeText({text: badge}), chrome.action.setTitle({title})]);
 }
 
@@ -89,11 +95,11 @@ async function isInBackground(tab) {
     return !tab.active || (await chrome.windows.get(tab.windowId)).state === "minimized";
 }
 
-async function inspectDotPage(tab, readApprovals) {
+async function inspectDotPage(tab, readApprovals, command) {
     const [injection] = await chrome.scripting.executeScript({
         target: {tabId: tab.id}, func: scanChatGPTPage, args: [tab.url, {
             readApprovals, actionDefaults, roomPath: dotRoomPath.source, groupLabels: approvalGroupLabels, choiceSelector: approvalChoiceSelector,
-            controls: approvalControls, signInSelector, draftSelector
+            controls: approvalControls, signInSelector, draftSelector, command:command ?? null
         }]
     });
     return injection?.result;
@@ -134,8 +140,18 @@ async function readDotEntry(tab) {
     await report("…", "等待 Dot 网页进入主对话");
 }
 
+// 加载中不作为待办。重试用一次性闹钟，扩展后台休眠后也能继续。
+async function waitForMessages(retry) {
+    if (retry) return report("?", "两次检查都没有读到消息，请打开 Dot 原会话核对页面。");
+    if (!await chrome.alarms.get(retryAlarm)) {
+        await chrome.alarms.create(retryAlarm, {delayInMinutes:retryDelayMinutes});
+    }
+    await report("…", "正在加载 Dot 消息，稍后自动复查", "loading");
+}
+
 let observedTabId;
-async function scan(refresh) {
+async function scan(refresh, retry) {
+    if (retry && (await chrome.storage.session.get(statusKey))[statusKey]?.kind !== "loading") return;
     if (!(await hasSiteAccess())) return;
     const target = await findDotTab();
     if (target.ambiguous) {
@@ -160,16 +176,22 @@ async function scan(refresh) {
         return;
     }
     if (!isReadable(tab)) {
+        if (isDotRoom(tab.url)) return waitForMessages(retry);
         await report("…", "等待 Dot 页面加载");
         return;
     }
 
     if (!isDotRoom(tab.url)) return readDotEntry(tab);
 
+    if (target.savedURL && target.savedURL !== tab.url) {
+        return report("?", "当前标签与原 Dot 不同，请打开原会话核实", "changed");
+    }
+
     const state = await inspectDotPage(tab, true);
     if (await reportSessionProblem(state)) return;
     // 仅记录已确认可读的主对话地址，浏览器重启后可从原地址继续。
     if (state?.ready) {
+        state.room = tab.url;
         if (tab.url !== target.savedURL) await chrome.storage.local.set({[dotURLKey]: tab.url});
         await chrome.storage.session.set({[verifiedDotTabKey]: tab.id});
     }
@@ -182,10 +204,7 @@ async function scan(refresh) {
         await result(state.pending > 99 ? "99+" : String(state.pending), `Dot 有 ${state.pending} 项待处理，点击查看网页`);
         return;
     }
-    if (!state?.ready) {
-        await result("?", "Dot 对话尚不可读");
-        return;
-    }
+    if (!state?.ready) return waitForMessages(retry);
     if (state.confirmed) {
         await result("", `Dot 本轮已确认 ${state.confirmed} 项`);
         return;
@@ -197,21 +216,22 @@ async function scan(refresh) {
     await result("", "当前已加载的 Dot 消息未检测到待处理的卡片");
 
     // 刷新前回读标签地址和窗口状态，避免打断用户刚切到的页面。
-    if (!refresh || !(await isInBackground(tab))) return;
+    if (!refresh || state.items?.length || !(await isInBackground(tab))) return;
     const current = await chrome.tabs.get(tab.id);
     if (current.url !== tab.url || !isReadable(current) || !(await isInBackground(current))) return;
-    await report("…", "正在重载后台 Dot 标签");
+    await waitForMessages(false);
     await chrome.tabs.reload(tab.id);
 }
 
 // 分钟轮询与重载读回串行完成，避免前一轮请求尚未读回时再次重载。
 let queued = Promise.resolve();
-function enqueueScan(refresh) {
-    queued = queued.catch(() => {}).then(() => scan(refresh)).catch(() => report("?", "本轮 Dot 状态未确认"));
+function enqueueScan(refresh, retry = false) {
+    queued = queued.catch(() => {}).then(() => scan(refresh, retry)).catch(() => report("?", "本轮 Dot 状态未确认"));
     return queued;
 }
 
 async function start() {
+    void record();
     const alarm = await chrome.alarms.get(pollAlarm);
     if (alarm?.periodInMinutes !== pollIntervalMinutes) {
         await chrome.alarms.create(pollAlarm, {periodInMinutes: pollIntervalMinutes});
@@ -222,9 +242,13 @@ async function start() {
 chrome.runtime.onInstalled.addListener(() => void start().catch(() => report("?", "Dot 定时器启动未确认")));
 chrome.runtime.onStartup.addListener(() => void start().catch(() => report("?", "Dot 定时器启动未确认")));
 chrome.alarms.onAlarm.addListener(alarm => {
+    if (alarm.name === logKey) void record();
     if (alarm.name === pollAlarm) enqueueScan(true);
+    if (alarm.name === retryAlarm) enqueueScan(false,true);
 });
-chrome.tabs.onRemoved.addListener(() => enqueueScan(false));
+chrome.tabs.onRemoved.addListener(id => {
+    if (observedTabId == null || id === observedTabId) enqueueScan(false);
+});
 chrome.windows.onCreated.addListener(() => enqueueScan(false));
 chrome.tabs.onUpdated.addListener((id, change, tab) => {
     // 页面内路由切换、登录完成和标签回收都会触发读回，无需等待下一轮定时器。
@@ -238,13 +262,23 @@ async function showDot() {
     try {
         if (!(await hasSiteAccess())) return;
         const target = await findDotTab();
-        if (target.ambiguous) return;
-        if (!target.tab) await enqueueScan(false);
-        const tab = target.tab ?? (await findDotTab()).tab;
+        let tab = target.tab;
+        // 受管标签可能已被拿去聊天。优先聚焦原地址，不覆盖用户的其他对话或草稿。
+        if (target.savedURL && tab?.url !== target.savedURL && !isSignInPage(tab?.url)) {
+            const tabs = await chrome.tabs.query({});
+            tab = tabs.find(t => !t.incognito && (t.pendingUrl ?? t.url) === target.savedURL)
+                ?? await openDotTab(target.savedURL);
+            if (tab) await chrome.storage.session.set({[dotTabKey]:tab.id});
+        } else if (!tab && !target.ambiguous) {
+            await enqueueScan(false);
+            tab = (await findDotTab()).tab;
+        }
         if (!tab) return;
         // 仅用户主动点击时返回主对话，定时检查不会改写普通聊天页。
         if (isChatGPTPage(tab.url) && !isDotRoom(tab.url) && !isSignInPage(tab.url) && !isDotEntry(tab.url)) {
-            await chrome.tabs.update(tab.id, {url: target.savedURL ?? dotLandingPage});
+            tab = await openDotTab(target.savedURL ?? dotLandingPage);
+            if (!tab) return;
+            await chrome.storage.session.set({[dotTabKey]:tab.id});
         }
         await chrome.tabs.update(tab.id, {active: true});
         const window = await chrome.windows.get(tab.windowId);
@@ -258,7 +292,33 @@ async function showDot() {
 
 // 有弹窗时 Chrome 不触发 onClicked，弹窗内的“打开 Dot”仍沿用原入口。
 chrome.action.onClicked.addListener(showDot);
+
+async function runCommand(command) {
+    const link = (await chrome.storage.local.get(linkKey))[linkKey];
+    const {tab, savedURL} = await findDotTab();
+    if (!tab || !isReadable(tab) || !isDotRoom(command.room) || command.room !== savedURL ||
+        tab.url !== savedURL || link?.token !== command.token) return "changed";
+    observedTabId = tab.id;
+    const result = await inspectDotPage(tab, true, command);
+    // 只读复查不运行自动审批，避免一次手动操作顺带处理其他消息。
+    const state = command.action === "inspect" ? result : await inspectDotPage(tab, true, {action:"inspect"});
+    if (state?.ready) {
+        state.room = savedURL;
+        await report(state.pending ? String(state.pending) : "", "已检查 Dot 主对话", "ready", state);
+    }
+    return result?.outcome ?? (result?.ready ? "checked" : "changed");
+}
+
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
+    if (message?.logEvent) {
+        record(message.logEvent).then(respond);
+        return true;
+    }
+    if (message?.command && sender.url?.startsWith(chrome.runtime.getURL("command.html?"))) {
+        queued = queued.catch(() => {}).then(() => runCommand(message.command))
+            .then(respond, () => respond("unknown"));
+        return true;
+    }
     if (message !== "inspect" && message !== "show") return;
     const work = message === "show" ? showDot() : enqueueScan(false);
     work.then(() => respond(true), () => respond(false));

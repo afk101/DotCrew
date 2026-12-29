@@ -33,3 +33,6 @@ aside{margin-bottom:18px;padding:16px;border-radius:15px;background:var(--paper)
 aside p{margin:6px 0 12px;line-height:1.7}
 #pair{background:#1564d9;color:white;width:100%}
 #binding{font-size:11px;margin-top:2px}
+#logs{margin:12px 3px 0;color:var(--sub);font-size:12px}
+summary{cursor:pointer;color:var(--blue)}
+#entries{white-space:pre-wrap;max-height:116px;overflow:auto;margin:6px 0 0;font:12px/1.7 ui-monospace,monospace}

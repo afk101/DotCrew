@@ -1,6 +1,6 @@
-// Chrome 在指定网页内运行此函数。主对话可处理审批和问题卡，返回值只包含计数和界面状态。
+// Chrome 在指定网页内运行此函数。主对话可处理审批和问题卡，只提取待办及规则核对结果。
 export async function scanChatGPTPage(expectedURL, {
-    readApprovals, actionDefaults, roomPath, groupLabels, choiceSelector, controls, signInSelector, draftSelector
+    readApprovals, actionDefaults, roomPath, groupLabels, choiceSelector, controls, signInSelector, draftSelector, command
 }) {
     if (location.href !== expectedURL || document.readyState === "loading") return null;
     if (!navigator.onLine) return {offline: true};
@@ -10,9 +10,9 @@ export async function scanChatGPTPage(expectedURL, {
     }
 
     // 登录提示必须在网页自身的界面上。对话正文里的登录链接不能当作登录状态。
-    const signInRequired = Array.from(document.querySelectorAll(signInSelector))
+    const signInRequired = () => Array.from(document.querySelectorAll(signInSelector))
         .some(node => rendered(node) && !node.closest(controls.messageSelector));
-    if (signInRequired) return {signInRequired};
+    if (signInRequired()) return {signInRequired:true};
     if (!readApprovals) {
         // 入口只接受页面给出的唯一主对话链接。历史消息链接和跨站链接不纳入候选。
         const route = new RegExp(roomPath);
@@ -73,7 +73,7 @@ export async function scanChatGPTPage(expectedURL, {
         return Boolean(button && settled(button));
     }
 
-    function waitFor(check) {
+    function waitFor(check, milliseconds = settleMilliseconds) {
         const immediate = check();
         if (immediate) return Promise.resolve(true);
         // React 回写选项或挂载弹窗后立即继续，超时则让后面的卡进入本轮处理。
@@ -86,7 +86,7 @@ export async function scanChatGPTPage(expectedURL, {
             const observer = new MutationObserver(() => {
                 if (check()) complete(true);
             });
-            const timeout = setTimeout(() => complete(check()), settleMilliseconds);
+            const timeout = setTimeout(() => complete(check()), milliseconds);
             observer.observe(document.body, {attributes: true, childList: true, subtree: true});
         });
     }
@@ -180,7 +180,92 @@ export async function scanChatGPTPage(expectedURL, {
         return confirmed;
     }
 
-    const confirmed = await approveCards() + await answerQuestions();
+    const labelOf = el => (el.querySelector(optionLabelSelector) ?? el).textContent.trim();
+    const visibleMessages = () => Array.from(document.querySelectorAll(messageSelector)).filter(rendered);
+    function collectInbox() {
+        const items = [], updates = {};
+        for (const row of visibleMessages()) {
+            const id = row.getAttribute("data-message-id");
+            if (!id || row.matches(controls.ownMessage) || row.querySelector(controls.ownMessage)) continue;
+            const text = row.innerText.trim();
+            const result = text.match(/^\[DOTCREW_RESULT ([A-Fa-f\d-]{36}) (OK|UNKNOWN) (OK|UNKNOWN)\]$/m);
+            if (result) updates[result[1].toUpperCase()] = result.slice(2);
+            if (text.startsWith(controls.alertMarker)) {
+                items.push({id, kind:"alert", text:text.slice(controls.alertMarker.length).trim().slice(0,controls.maxPreview), choices:[]});
+                continue;
+            }
+            const cards = [...groups(row), ...questionGroups(row)].filter(rendered);
+            if (cards.length !== 1 || dialogs().length) continue;
+            const [group] = cards;
+            const label = group.getAttribute("aria-label");
+            const approval = groupLabels.includes(label);
+            const buttons = Array.from(group.querySelectorAll(approval ? choiceSelector : questionChoiceSelector));
+            if (questionSubmitting(group) || buttons.some(pressed)) continue;
+            const choices = buttons.filter(el => rendered(el) && !disabled(el)).map(labelOf).filter(Boolean);
+            const summary = approval ? text : label || text;
+            if (choices.length && summary.length <= controls.maxPreview) {
+                items.push({id, kind:approval ? "approval" : "question", text:summary, choices});
+            }
+        }
+        return {items, updates};
+    }
+
+    async function choose(item) {
+        const matching = item.kind === "approval" ? groups : questionGroups;
+        const card = {messageId:item.id};
+        const find = () => Array.from(currentGroup(card, matching)?.querySelectorAll(
+            item.kind === "approval" ? choiceSelector : questionChoiceSelector) ?? []).filter(el => labelOf(el) === command.value);
+        const buttons = find();
+        if (buttons.length !== 1 || !rendered(buttons[0]) || disabled(buttons[0]) || busy(buttons[0])) return "changed";
+        buttons[0].click();
+        const confirmed = await waitFor(() => find().some(settled) || dialogs().length);
+        if (dialogs().length) return "dialog";
+        return confirmed && find().some(settled) ? "done" : "unknown";
+    }
+
+    async function sendText(message) {
+        const visible = selector => Array.from(document.querySelectorAll(selector))
+            .filter(el => rendered(el) && !el.closest(messageSelector) && !disabled(el));
+        const editors = visible(controls.composer);
+        if (editors.length !== 1) return "editor";
+        const [editor] = editors;
+        const content = () => (editor.value ?? editor.innerText).replaceAll("\r\n","\n").trim();
+        if (content()) return "draft";
+        const before = new Set(visibleMessages().map(row => row.dataset.messageId));
+        editor.focus();
+        if (editor instanceof HTMLTextAreaElement) {
+            Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set.call(editor,message);
+            editor.dispatchEvent(new Event("input",{bubbles:true}));
+        } else if (!document.execCommand("insertText",false,message)) return "editor";
+        await waitFor(() => visible(controls.sendButton).length === 1);
+        const buttons = visible(controls.sendButton);
+        if (location.href !== expectedURL || dialogs().length || !editor.isConnected ||
+            content() !== message.trim() || buttons.length !== 1 || busy(buttons[0])) return "editor";
+        buttons[0].click();
+        const found = await waitFor(() => visibleMessages().some(row =>
+            row.dataset.messageId && !before.has(row.dataset.messageId) &&
+            (row.matches(controls.ownMessage) || row.querySelector(controls.ownMessage)) &&
+            row.innerText.includes(message.split("\n")[0])));
+        return found ? "sent" : "unknown";
+    }
+
+    // 菜单栏手动操作时不触发其他卡片的自动点击。
+    if (command && command.action !== "inspect") {
+        if (dialogs().length) return {outcome:"dialog"};
+        if (command.action === "rules") return {outcome:await sendText(command.value)};
+        const matches = collectInbox().items.filter(entry => entry.id === command.item?.id);
+        const [item] = matches;
+        if (matches.length !== 1 || item.kind !== command.item.kind || item.text !== command.item.text) return {outcome:"changed"};
+        if (command.action === "choose" && item.choices.includes(command.value)) return {outcome:await choose(item)};
+        if (item.kind !== "alert" || command.action !== "reply") return {outcome:"changed"};
+        return {outcome:await sendText(`回复阻塞消息 ${item.id}\n${item.text}\n\n我的答复：${command.value}`)};
+    }
+    // Chrome 加载完成时 Dot 可能还没渲染消息。等首条消息或登录提示，不跨页面继续操作。
+    await waitFor(() => location.href !== expectedURL || visibleMessages().length || signInRequired(),
+        controls.messageWaitMilliseconds);
+    if (location.href !== expectedURL) return null;
+    if (signInRequired()) return {signInRequired:true};
+    const confirmed = command ? 0 : await approveCards() + await answerQuestions();
     const hasMessages = Array.from(document.querySelectorAll(messageSelector)).some(rendered);
     const dialog = dialogs().length > 0;
     const hasDraft = Array.from(document.querySelectorAll(draftSelector))
@@ -198,5 +283,6 @@ export async function scanChatGPTPage(expectedURL, {
         if (questionSubmitting(group)) submitting = true;
         if (!choices.some(settled) && choices.some(choice => !disabled(choice))) questions += 1;
     }
-    return {ready: hasMessages, pending: approvals + questions, approvals, questions, submitting, dialog, hasDraft, confirmed};
+    return {ready: hasMessages, pending: approvals + questions, approvals, questions, submitting, dialog, hasDraft, confirmed,
+        ...collectInbox()};
 }

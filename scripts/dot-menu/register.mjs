@@ -9,7 +9,7 @@ import {configDir, configFile} from "../../.agents/skills/call-dot-subagent/scri
 const bundle = realpathSync(process.argv[2]);
 const chrome = join(homedir(), "Library/Application Support/Google/Chrome");
 const hosts = join(chrome, "NativeMessagingHosts");
-const directory = realpathSync(fileURLToPath(new URL("../dot-approval-web", import.meta.url)));
+const directory = realpathSync(process.env.DOTCREW_EXTENSION_DIR || fileURLToPath(new URL("../dot-approval-web", import.meta.url)));
 // Chrome 用未打包插件的绝对目录生成扩展 ID，沿用现有路径，升级不会丢失设置。
 const id = createHash("sha256").update(directory).digest("hex").slice(0,32)
     .replace(/./g, c => String.fromCharCode(97 + parseInt(c,16)));

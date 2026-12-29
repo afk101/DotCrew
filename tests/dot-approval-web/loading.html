@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<output>未运行</output>
+<script type="module">
+import {scanChatGPTPage} from "../../scripts/dot-approval-web/scan.js";
+import {approvalControls,approvalChoiceSelector,approvalGroupLabels,signInSelector,draftSelector} from "../../scripts/dot-approval-web/config.js";
+const scan = () => scanChatGPTPage(location.href, {
+    readApprovals:true, controls:{...approvalControls,messageWaitMilliseconds:300},
+    groupLabels:approvalGroupLabels, choiceSelector:approvalChoiceSelector, signInSelector, draftSelector,
+    command:{action:"inspect"}
+});
+const check = (ok, reason) => { if (!ok) throw Error(reason); };
+try {
+    // Chrome 已报告加载完成，消息在随后一次网页渲染时才出现。
+    const row = document.createElement("div");
+    row.className = "message-row";
+    row.dataset.messageId = "one";
+    row.textContent = "[DOTCREW_BLOCKED] 请求确认";
+    setTimeout(() => document.body.append(row), 30);
+    const result = await scan();
+    check(result.ready && result.items[0].id==="one","首轮漏掉延迟渲染的消息");
+    row.remove();
+    check(!(await scan()).ready,"空页面不能当成已连接");
+    const login = document.createElement("button");
+    login.dataset.testid = "login-button";
+    setTimeout(() => document.body.append(login), 30);
+    check((await scan()).signInRequired,"延迟出现的登录页应提示登录");
+    document.querySelector("output").textContent="PASS 延迟渲染、空白页和登录跳转";
+} catch (error) {
+    document.querySelector("output").textContent="FAIL "+error.message;
+}
+</script>

@@ -11,6 +11,8 @@ import WebKit
     private var placement = StatusItemPlacement()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        DailyLog.write("start")
+        NotificationCenter.default.addObserver(self, selector: #selector(dayChanged), name: .NSCalendarDayChanged, object: nil)
         guard let button = item.button else { return }
         let icon = Bundle.main.url(forResource: "GhostTemplate", withExtension: "svg")!
         state.ghostSVG = (try? String(contentsOf: icon, encoding: .utf8)) ?? ""
@@ -105,15 +107,32 @@ import WebKit
         if popover.isShown || state.browser.draft?.step == "connect" { checkBrowser() }
     }
 
+    @objc private func dayChanged() { DailyLog.write("new day") }
+
     private func checkBrowser(_ request: [String: String]? = nil) {
         let previous = state.browser
+        // 等待 Chrome 启动时主线程仍会处理定时器。先操作副本，避免刷新重入时同时写入 state。
+        var next = previous
         do {
-            if let request { try state.browser.apply(request) }
-            try state.browser.refresh()
-            if previous.acceptanceMinutes != state.browser.acceptanceMinutes { state.refreshOverdue() }
+            if let request {
+                DailyLog.write("browser \(request["action"] ?? "-") start")
+                try next.apply(request)
+            }
+            try next.refresh()
+            next.error = nil
+            if request != nil {
+                let profile = next.profiles.first { $0.id == next.draft?.profile }
+                let status = profile?.issue?.rawValue ?? (profile == nil ? "-" : "enabled")
+                DailyLog.write("browser step=\(next.draft?.step ?? "done") extension=\(status)")
+            } else if previous.draft?.step == "connect" && next.draft == nil {
+                DailyLog.write("browser connected")
+            }
         } catch {
-            state.browser.error = "操作未完成，请检查账号配置和 Chrome 资料后重试。"
+            if previous.error == nil || request != nil { DailyLog.write("browser failed code=\((error as NSError).code)") }
+            next.error = "操作未完成，请检查账号配置和 Chrome 资料后重试。"
         }
+        state.browser = next
+        if previous.acceptanceMinutes != next.acceptanceMinutes { state.refreshOverdue() }
         if previous != state.browser || request != nil { publish() }
     }
 
@@ -159,6 +178,7 @@ import WebKit
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        DailyLog.write("quit")
         positionSave?.fire()
     }
 
@@ -231,6 +251,13 @@ import WebKit
         }
     }
 
+    // 这些页面函数返回 undefined。旧版 Swift 的 async 重载会把空结果强制解包为 Any。
+    private func notifyPage(_ script: String) {
+        web.evaluateJavaScript(script) { _, error in
+            if let error { DailyLog.write("page callback failed code=\((error as NSError).code)") }
+        }
+    }
+
     private func changeSettings(_ request: [String: String]) {
         guard let id = Int(request["id"] ?? ""), let action = request["action"] else { return }
         let strategy = action == "strategy"
@@ -240,16 +267,19 @@ import WebKit
         case "add", "edit", "check": arguments = [action, request["repo"] ?? "", request["name"] ?? "", request["enabled"] ?? ""]
         default: arguments = [action, request["value"] ?? ""]
         }
+        DailyLog.write("settings \(action) start")
         Task {
             let result = (try? await Task.detached { try SettingsResult.run(arguments) }.value)
                 ?? SettingsResult(error: "无法读取派单设置，请检查 Node.js 和 gh。")
+            let outcome = result.error != nil ? "failed" : result.stage ?? (result.saved == true ? "saved" : "done")
+            DailyLog.write("settings \(action) \(outcome)")
             if result.saved == true {
                 checkBrowser()
                 if action == "add" || action == "edit" { refreshAfterChange() }
             }
             guard let data = try? JSONEncoder().encode(result) else { return }
             let callback = strategy ? "strategyResult" : "settingsResult"
-            _ = try? await web.evaluateJavaScript("window.\(callback)(\(id),\(String(decoding: data, as: UTF8.self)))")
+            notifyPage("window.\(callback)(\(id),\(String(decoding: data, as: UTF8.self)))")
         }
     }
 
@@ -293,7 +323,7 @@ import WebKit
             state.updatingTickets.remove(url)
             let message = action.message(result)
             if let data = try? JSONEncoder().encode(message) {
-                _ = try? await web.evaluateJavaScript("window.ticketNotice(\(String(decoding: data, as: UTF8.self)))")
+                notifyPage("window.ticketNotice(\(String(decoding: data, as: UTF8.self)))")
             }
             refreshAfterChange()
         }
@@ -374,6 +404,9 @@ import WebKit
         case "copySetup": if let request = body["value"] as? [String: String] { copySetup(request) }
         case "desktop": if let request = body["value"] as? [String: String] { desktopRequest(request) }
         case "browser": checkBrowser(body["value"] as? [String: String])
+        case "logs":
+            DailyLog.write("open log")
+            NSWorkspace.shared.activateFileViewerSelecting([MenuConfig.logFile])
         case "close": popover.performClose(nil)
         case "quit": NSApp.terminate(nil)
         default: break

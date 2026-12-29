@@ -18,6 +18,13 @@ struct ChromeLink: Codable, Equatable {
     }
 }
 
+struct InboxItem: Codable, Equatable {
+    let id: String
+    let kind: String
+    let text: String
+    let choices: [String]
+}
+
 struct WebReport: Codable, Equatable {
     let token: UUID
     let kind: String
@@ -27,6 +34,11 @@ struct WebReport: Codable, Equatable {
     var approvals: Int?
     var questions: Int?
     var attention: Bool?
+    var version: String?
+    var reason: String?
+    var room: String?
+    var items: [InboxItem]?
+    var updates: [String: [String]]?
 
     var current: Bool {
         Date().timeIntervalSince1970 - checked / 1000 < MenuConfig.statusLifetime
@@ -67,7 +79,58 @@ struct ChromeSettings: Codable {
             return ["name": link.name, "profile": link.profileName]
         }
         try FileManager.default.createDirectory(at: MenuConfig.support, withIntermediateDirectories: true)
-        try JSONEncoder().encode(report).write(to: link.reportFile, options: .atomic)
-        return ["name": link.name, "profile": link.profileName]
+        var latest = report
+        if let previous = link.report(), report.kind != "ready", report.room == nil || report.room == previous.room {
+            latest.room = previous.room
+            latest.items = previous.items
+            latest.updates = previous.updates
+        }
+        try JSONEncoder().encode(latest).write(to: link.reportFile, options: .atomic)
+        var reply = ["name": link.name, "profile": link.profileName]
+        if let index = links.firstIndex(of: link), (try? FleetSettings.load().stagger) == true {
+            reply["slot"] = "\(index)/\(links.count)"
+        }
+        return reply
+    }
+}
+
+// 只有匹配当前 Chrome 资料的扩展能取走这次操作。URL 只携带一次性编号。
+struct WebCommand: Codable {
+    let id: UUID
+    let token: UUID
+    let room: String
+    let action: String
+    let item: InboxItem?
+    let value: String
+    var created = Date()
+
+    static func file(_ id: UUID) -> URL {
+        MenuConfig.support.appendingPathComponent(id.uuidString + ".request")
+    }
+
+    static func result(_ id: UUID) -> URL {
+        MenuConfig.support.appendingPathComponent(id.uuidString + ".result")
+    }
+
+    static func exchange(_ request: [String: String]) throws -> Data {
+        guard let id = UUID(uuidString: request["command"] ?? ""),
+              let token = UUID(uuidString: request["token"] ?? ""),
+              try ChromeSettings.load().links.contains(where: { $0.token == token }) else {
+            throw CocoaError(.fileReadNoPermission)
+        }
+        let url = file(id)
+        let command = try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
+        guard command.id == id, command.token == token,
+              -command.created.timeIntervalSinceNow < MenuConfig.commandLifetime else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        let claim = url.appendingPathExtension("claimed")
+        if let result = request["result"] {
+            guard FileManager.default.fileExists(atPath: claim.path) else { throw CocoaError(.fileReadNoPermission) }
+            try Data(result.utf8).write(to: Self.result(id), options: .atomic)
+            return Data("{}".utf8)
+        }
+        try Data().write(to: claim, options: .withoutOverwriting)
+        return try JSONEncoder().encode(command)
     }
 }

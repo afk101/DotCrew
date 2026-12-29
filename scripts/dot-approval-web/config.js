@@ -10,13 +10,31 @@ export const verifiedDotTabKey = "verifiedDotTabId";
 export const dotURLKey = "dotRoomURL";
 export const actionDefaults = {autoAllow: true, autoAnswer: true};
 export const pollAlarm = "dot-approval-web";
+export const logKey = "dotDailyLog";
+export const logLimit = 300;
+export const logEvents = {
+    ready:"主对话可读", login:"需要登录", waiting:"暂时无法读取主对话", loading:"等待消息加载",
+    pending:"有待处理的卡片", confirmed:"已确认卡片", dialog:"等待网页确认", draft:"有草稿，暂停重载",
+    offline:"网络离线", permission:"缺少站点权限", changed:"当前对话已变化",
+    denied:"未允许连接菜单栏", connected:"已连接菜单栏", pairFailed:"连接菜单栏失败",
+    syncFailed:"无法向菜单栏同步", commandFailed:"菜单栏操作未完成"
+};
+export const retryAlarm = "dot-message-retry";
+export const retryDelayMinutes = 0.5;
 export const pollIntervalMinutes = 10;
+export const pollSlotKey = "dotPollSlot";
 
 // 采用网页审批组选项的语义标记，审批对象和按钮文案可以不同。
 export const approvalGroupLabels = ["Action approval", "操作审批", "操作批准"];
 export const approvalChoiceSelector = "[data-option-picker-choice]";
 export const approvalControls = {
     messageSelector: ".message-row",
+    messageWaitMilliseconds: 8000,
+    ownMessage: '.self, [data-message-author-role="user"]',
+    composer: '#prompt-textarea, textarea, [contenteditable="true"][role="textbox"], .ProseMirror[contenteditable="true"], [contenteditable="plaintext-only"]',
+    sendButton: 'button[data-testid="send-button"], button[aria-label="发送"], button[aria-label="发送消息"], button[aria-label="Send"], button[aria-label="Send message"]',
+    alertMarker: "[DOTCREW_BLOCKED]",
+    maxPreview: 1200,
     groupSelector: '[role="group"][aria-label]',
     questionGroupSelector: '[data-dot-request-card="true"] > [role="group"][aria-label][data-codex-character-input-boundary="true"]',
     questionChoiceSelector: ':scope > button[type="button"][data-dot-request-action="true"][data-option-picker-choice="true"]',

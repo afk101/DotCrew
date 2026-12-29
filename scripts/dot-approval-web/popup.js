@@ -1,8 +1,16 @@
-import {actionDefaults, chatgptTabPattern, linkKey, nativeAccess, statusKey, staleMs} from "./config.js";
+import {actionDefaults, chatgptTabPattern, linkKey, logKey, nativeAccess, statusKey, staleMs} from "./config.js";
 import {syncMenu} from "./menu.js";
 import {currentAccount} from "./account.js";
 
 const ui = id => document.getElementById(id);
+const record = logEvent => chrome.runtime.sendMessage({logEvent}).catch(() => {});
+function displayLog(log) {
+    const lines = log?.day === new Date().toDateString() ? log.lines : [];
+    ui("entries").textContent = lines.join("\n") || "今天还没有记录";
+}
+ui("logs").ontoggle = async () => {
+    if (ui("logs").open) displayLog((await chrome.storage.local.get(logKey))[logKey]);
+};
 let view;
 function displayAccount(account) {
     const login = view?.kind === "login";
@@ -77,6 +85,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
         if (view?.kind === "ready") void readAccount();
     }
     if (area === "local") {
+        if (changes[logKey] && ui("logs").open) displayLog(changes[logKey].newValue);
         if (changes[linkKey]) displayLink(changes[linkKey].newValue);
         for (const key of Object.keys(actionDefaults)) {
             if (changes[key]) ui(key).checked = changes[key].newValue ?? actionDefaults[key];
@@ -110,16 +119,19 @@ if (params.has("connect")) {
         ui("pair").disabled = true;
         try {
             if (!await chrome.permissions.request(nativeAccess)) {
+                void record("denied");
                 ui("pairInfo").textContent = "未授权。插件仍可独立使用，允许连接后菜单栏才能显示状态。";
                 return;
             }
             const link = await syncMenu(params.get("connect"));
+            void record("connected");
             displayLink(link);
             ui("pairTitle").textContent = "已连接 " + link.name;
             ui("pairInfo").textContent = "点菜单栏的小幽灵查看结果。关闭此页不会中断自动处理。";
             ui("pair").hidden = true;
             void inspect();
         } catch {
+            void record("pairFailed");
             ui("pairInfo").textContent = "连接没有完成。请打开 DotCrew，在「继续设置」中重新连接。";
         } finally {
             ui("pair").disabled = false;

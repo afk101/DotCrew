@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<output>未运行</output>
+<div class="message-row" data-message-id="note">普通聊天</div>
+<div class="message-row self" data-message-id="self">[DOTCREW_BLOCKED] 自己发的示例</div>
+<div class="message-row" data-message-id="blocked">[DOTCREW_BLOCKED]<br>需要选目录</div>
+<div class="message-row" data-message-id="receipt">[DOTCREW_RESULT 00000000-0000-4000-8000-000000000000 OK UNKNOWN]</div>
+<div class="message-row" data-message-id="approval">
+  允许读取日志？<div role="group" aria-label="操作审批">
+    <button data-option-picker-choice aria-pressed="false">拒绝</button>
+    <button data-option-picker-choice aria-pressed="false">允许一次</button>
+  </div>
+</div>
+<textarea></textarea><button aria-label="发送">发送</button>
+<script type="module">
+import {scanChatGPTPage} from "../../scripts/dot-approval-web/scan.js";
+import {approvalControls,approvalChoiceSelector,approvalGroupLabels,signInSelector,draftSelector} from "../../scripts/dot-approval-web/config.js";
+const scan = command => scanChatGPTPage(location.href, {
+    readApprovals:true, controls:approvalControls, groupLabels:approvalGroupLabels,
+    choiceSelector:approvalChoiceSelector, signInSelector, draftSelector, command
+});
+const editor = document.querySelector("textarea");
+const messages = [];
+document.querySelector('[aria-label="发送"]').onclick = () => {
+    messages.push(editor.value);
+    const row = document.createElement("div");
+    row.className = "message-row self";
+    row.dataset.messageId = String(messages.length);
+    row.innerText = editor.value;
+    document.body.append(row);
+    editor.value = "";
+};
+const check = (ok, detail) => {if (!ok) throw Error(detail)};
+try {
+    const result = await scan({action:"inspect"});
+    check(result.items.length===2 && Object.values(result.updates)[0].join()==="OK,UNKNOWN","待办和规则回读");
+    const [alert,approval] = result.items;
+    const reply = {action:"reply",item:alert,value:"请使用 reports"};
+    editor.value = "未发送";
+    check((await scan(reply)).outcome==="draft" && editor.value==="未发送","保留草稿");
+    editor.value = "";
+    check((await scan(reply)).outcome==="sent" && messages[0].includes("需要选目录") && messages[0].endsWith(reply.value),"答复引用原文");
+    document.querySelector('[data-message-id="blocked"]').textContent += "已变化";
+    check((await scan(reply)).outcome==="changed" && messages.length===1,"旧消息不能答复");
+    const button = document.querySelectorAll("[data-option-picker-choice]")[1];
+    button.onclick = () => {button.setAttribute("aria-pressed","true");button.disabled=true};
+    check((await scan({action:"choose",item:approval,value:"允许一次"})).outcome==="done","选择后读回");
+    check((await scan({action:"rules",value:"只更新两条规则\n\n正文"})).outcome==="sent" && messages.length===2,"规则更新");
+    document.querySelector("output").textContent = "PASS 过滤、核对、草稿、答复、审批、规则";
+} catch(error) {
+    document.querySelector("output").textContent = "FAIL "+error.message;
+}
+</script>
