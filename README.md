@@ -1,18 +1,165 @@
-# call-dot-subagent
+<p align="center">
+  <img src="assets/dotcrew.png" width="280" alt="DotCrew 的三只小幽灵">
+</p>
 
-这个仓库让你从正在使用的 Codex 会话，把一轮开发或审查任务交给 Dot subagent，也可以在同一会话引导或停止指定的一轮。**任务发在选定的 GitHub 控制 PR，代码和测试留在你电脑上的业务工作区，结果直接回到发单的 Codex 会话。** 这里的 PR 是派单入口，不是用来合并业务代码的 PR。
+<h1 align="center">DotCrew</h1>
 
-首次使用时，先在菜单栏选择自己的 GitHub 控制仓库。只启用一个账号时，所有新单都发给它。启用多个账号后，[项目技能](.agents/skills/call-dot-subagent/SKILL.md)按菜单栏的[派单策略](#切换派单策略)选仓。每个 Dot 只处理自己的仓库。GitHub 保存原单和表情。菜单栏读取这些记录，并在 Mac 上保存参与派单的仓库。退出应用不影响派单。详见[已确认需求](docs/requirements/多账号Dot派单与队列.md)。
+<p align="center"><strong>在 Codex 里派单，在你的 Mac 上执行，结果回到原会话。</strong></p>
+
+<p align="center">
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#一轮任务怎么走">工作流程</a> ·
+  <a href="#在-mac-上看队列">查看队列</a> ·
+  <a href="#回执直送">回执设置</a> ·
+  <a href="#网页-dot-后台审批">网页审批</a>
+</p>
+
+DotCrew 让你把开发或代码审查交给 Dot subagent，自己留在当前 Codex 会话继续工作。任务运行时，你可以在原会话[补充要求](#引导某一轮任务)或[停止这一轮](#暂停某一轮任务)。任务完成或遇到阻塞时，Dot subagent 会把结果发回来。
+
+GitHub 控制 PR 用来传递任务和记录状态。Dot subagent 在你指定的本机工作区读写代码、运行测试。业务代码仍按项目原有流程合并。
+
+## 快速开始
+
+首次接入需要一台已连接到 Dot 的 Mac、一个有 `main` 分支且你能写入的 GitHub 控制仓库，以及支持消息队列的 Codex CLI。准备好 Swift 命令行工具、Node.js 和已登录的 GitHub CLI（`gh`）。
+
+1. **安装菜单栏应用。** 在本仓库根目录运行以下命令。脚本会构建并打开 `~/Applications/DotCrew.app`。
+
+   ```bash
+   scripts/dot-menu.sh
+   ```
+
+2. **安装 Codex 技能。** 将完整的 [`call-dot-subagent/`](.agents/skills/call-dot-subagent) 目录复制到业务项目的 `.agents/skills/` 下，保留其中的 `references/` 和 `scripts/`。
+3. **连接 Dot。** 点击菜单栏小幽灵，选择「添加派单账号」，选好控制仓库。在「派单设置」里复制完整配置，粘贴到对应账号的 Dot 主会话。确认[派单和巡检规则](#创建-dot-自动化规则)已启用，再打开「参与派单」并保存。
+4. **发出第一单。** 在业务项目的 Codex 会话里调用 `$call-dot-subagent`，说明目标、允许的操作和验收条件。点击菜单栏小幽灵查看进度，回到原会话核对结果。
+
+> 派单正文会写入 GitHub。请确认控制仓库的可见范围，只填写允许共享的内容，不要放入凭据。
+
+## 配置派单仓库
+
+1. 在菜单栏点小幽灵，首次使用时直接点「添加派单账号」。以后从「账号设置」→「派单仓库」添加。填写显示名称，为每个 Dot 选择一个独立的个人或组织仓库。你需要有写权限，仓库里要有 `main` 分支。列表来自 GitHub 最近更新的 100 个仓库，也可手动输入 `owner/repo`。保存后新账号默认暂停接单。
+2. 进入这个账号的「派单设置」，点「复制完整配置」，粘贴至**对应账号的 Dot 主会话**。剪贴板包含创建要求、[派单规则](AUTOMATION.md)和[巡检规则](polling.md)的完整正文。确认该 Dot 已连接同一台 Mac，只监听这个仓库的 PR 新评论，并在同一会话每小时巡检。菜单栏不会向 Dot 发送消息。
+3. 点「检查连接」。菜单栏通过 gh 检查仓库写权限、`main` 分支和已有接单记录。没有接单记录的新仓库也能配置。历史记录无法证明云端规则当前已启用。发单、登记状态和菜单栏使用同一个 gh 身份。Dot 在 Mac 上需要能调用 Node.js、Codex CLI 和 gh。
+4. 发单项目使用[新版完整技能](.agents/skills/call-dot-subagent)，含 `references/` 和 `scripts/`。核对云端规则后，打开「参与派单」，点「保存更改」。接入多个账号时，先核对每个 Dot 只接收自己仓库的任务，再确认排队任务能在空位释放后启动。
+5. 需要暂停时关闭同一开关并保存。下次选仓跳过这个账号，旧单继续显示、接收引导和停止请求。换仓时先暂停旧仓库，再添加新账号。可在列表中点「关联 Chrome」设置网页审批，这一步不改变派单开关。
+
+菜单栏与项目技能共用 `~/.config/call-dot-subagent/dots.json`，无需手动编辑。`dots` 保存账号，`strategy` 选择轮流派单（`roundRobin`）或手动排序（`manual`），`priority` 按优先级从高到低保存全部仓库名。每个账号都能改名和暂停。没有配置仓库或全部暂停时，技能会停止选仓并提示你在菜单栏设置。
+
+旧版账号数组仍按轮流派单读取，保存时写入新版格式。原配置中没有 `enabled` 字段的账号保持启用。下面的示例只向第一个仓库派新单。
+
+```json
+{
+  "strategy": "roundRobin",
+  "priority": ["sample-org/control", "sample-org/control-2"],
+  "dots": [
+    {"name":"工作 Dot","repo":"sample-org/control","enabled":true},
+    {"name":"备用 Dot","repo":"sample-org/control-2","enabled":false}
+  ]
+}
+```
+
+用以下命令只读检查。第一条为三单选仓，第二条查看各仓库的统计和派单链接。两条命令都不发布派单。
+
+```bash
+node .agents/skills/call-dot-subagent/scripts/dot.mjs route 3
+node .agents/skills/call-dot-subagent/scripts/dot.mjs status
+```
+
+## 接入前需要什么
+
+- **发单端：** 把完整的 [`call-dot-subagent/` 目录](.agents/skills/call-dot-subagent)（含 `references/` 和 `scripts/`）放入业务项目的 `.agents/skills/`。发单的 Codex 需要可用的 `gh` 和控制仓库访问权限；仅在已获准派遣时发布。
+- **云端：** 按[下方步骤](#创建-dot-自动化规则)配置能接收该仓库 PR 新评论事件的 Dot 自动化，并让执行 Dot subagent 能读取原评论。克隆仓库或复制 Skill 不会自动安装监听服务。允许用户从这个入口发单，不表示第三方评论也得到授权。
+- **本机：** 目标电脑须已连接，指定业务工作区可访问，且有本轮操作所需的权限。新单回报需要 Node.js、支持消息队列的 Codex CLI 和派单指定的脚本目录。
+
+不同 Codex 会话用各自的控制分支和 PR，**只隔离派单，不隔离业务文件**。互不冲突的任务可以并行派发；依赖上轮结果的任务，要等收到上轮结果再派。不要重复发布同一任务。
+
+此前已在单 Dot 实际派单中跑通“GitHub 事件 → 云端派遣 → 本机执行 → 原会话回读”。这验证的是消息和执行路径，不代表每轮都能送达，也不代替业务任务自己的验收。
+
+### 创建 Dot 自动化规则
+
+在「派单设置」点「复制完整配置」，可一次配置两条规则。分开创建时，点「复制派单原文」或「复制巡检原文」，分别填入开放 PR 新建顶层评论的触发器和每小时巡检的正文。保存后回读两份正文，与复制内容逐字核对。
+
+每次复制时，菜单栏通过 `gh api user` 从 GitHub 读取当前登录名，填入 `{{GITHUB_LOGIN}}`。所选仓库全名填入 `{{GITHUB_REPOSITORY}}`，保留实际的个人或组织所有者。模板中的其他占位符留给 Dot 执行时填写。登录名获取失败时保留原剪贴板。两份模板随应用打包，修改模板后需重新构建应用。已配置的云端规则不会自动更新。请为每个账号分别复制新版完整配置，交给对应的 Dot 主会话更新已有两条规则。
+
+![指挥 Dot 创建自动化规则的配置参考图](https://p4.ssl.qhimg.com/d/inn/b3c62b731e1c/upload_screenshot_1796095165.png)
+
+## 一轮任务怎么走
+
+控制 PR 的派单评论构成一条持续任务流。评论可以陆续到达，同一个 PR 也可以收到多轮派单。Dot 每收到一条有效新派单，就按原评论 ID 核对该轮的派遣和停止状态，符合条件就派一个 Dot subagent。先到的先派，互不冲突的任务可以并行。
+
+```mermaid
+sequenceDiagram
+    participant C as 原 Codex 会话
+    participant G as GitHub 控制 PR
+    participant D as 云端 Dot
+    participant W as 本轮 Dot subagent
+    participant N as 通知 Dot subagent
+    participant L as 用户电脑上的业务工作区
+    C->>G: 发一条带任务和回执地址的新评论
+    G->>D: webhook 通知有新评论
+    D->>W: 启动 Dot subagent，只交付原评论链接
+    W->>G: 读取这一条原评论
+    W->>L: 在指定目录执行本轮任务
+    L-->>W: 得到改动、检查结果或阻塞信息
+    W->>C: 按原会话 ID 用 receipt.mjs 投递
+    W->>D: 报告回执入队或已在历史中的结果
+    opt Dot subagent 无法确认送达
+        W->>D: 交接原回执和送达状态
+        D->>N: 交接原始回执、消息 ID 和投递结果
+        N->>C: 先查队列和历史，确认缺失后才补发
+        N-->>D: 返回核实结果
+    end
+    D->>G: 更新原评论表情
+```
+
+1. **原会话选对派单入口。** 先按同批独立任务数选仓，再在业务项目中取得当前会话的真实链接 `codex://threads/<thread-id>`。在**控制仓库**用完整 ID 定位 `call-dot/<thread-id>` 分支，复用该分支上标题以 `[call-dot] ` 开头的开放 PR；还没有才按 [Skill 的步骤](.agents/skills/call-dot-subagent/SKILL.md) 创建。建控制分支不用切换业务分支。拿不到真实会话链接就先留草稿，不猜回执地址。
+2. **一条新评论就是一轮。** 按[评论模板](.agents/skills/call-dot-subagent/references/pr-comment-template.md)在 PR 的 **Conversation** 发新的顶层评论，首行是 `/call-dot-subagent`。写明业务工作区的绝对路径、原会话链接、本轮目标、必要背景、允许做什么以及怎样算完成。可选填推荐 Skill 在本机的 `SKILL.md` 绝对路径。只发允许分享到控制仓库的信息，不放凭据。
+3. **GitHub 通知，Dot 派单。** GitHub 的新评论事件只负责唤醒已配置的云端 Dot，并不执行任务。Dot 识别开放控制 PR 上符合约定的派单，为这一轮启动 `gpt-6.2-astra` Dot subagent（推理强度 `xhigh`）。调用 `collaboration.spawn_agent` 时传入 `"fork_turns": "none"`。传给它的任务入口只有**这条原评论的直达链接**，不附聊天记录或旧评论。因此续派也得写全，不能只说“接着做”。
+4. **Dot subagent 在本机做事。** 它读原评论，确认目标设备，只在评论指定的本机业务工作目录（可以是独立的 Git worktree）按授权读文件、改代码或跑测试。只读任务不改代码；推荐 Skill 不增加权限。本机未连接、目录不可用或权限不足，就报告阻塞，不换到云端副本执行。
+5. **执行 Dot subagent 自己发回执。** 无论哪个 Dot 接单，都在目标设备上用原会话完整 ID 和派单 ID 运行 [receipt.mjs](.agents/skills/call-dot-subagent/scripts/receipt.mjs)。[thread.mjs](.agents/skills/call-dot-subagent/scripts/thread.mjs) 先查 Codex 的队列和历史，确认缺失才发送。默认排队，也可[启用回执直送](#回执直送)。回执写原派单链接、实际改动或发现、检查结果、提交或阻塞。脚本返回 `queued`（本次入队）、`already_queued`（同一份回执已在队列）或 `delivered`（已在历史）都算回执成功。Dot 立即标 👀，不等原会话处理。若用户随后删除队列中的回执，Dot 不会自动重发。原会话验收交付并决定是否续派。
+
+**例如：** 你想知道为什么导出 CSV 丢了列。第一轮写“只读检查导出逻辑，指出丢列的位置，不改文件”。在原会话收到定位结果后，若决定修复，就按下一轮选仓结果发第二条评论。除了工作目录和回执地址，还要把第一轮定位到的文件、期望保留的列和要跑的回归测试写清楚。第二轮的 Dot subagent 不会看到第一轮对话。
+
+如果 Dot subagent 回报任务受阻，原会话按 [Skill 的阻塞处理流程](.agents/skills/call-dot-subagent/SKILL.md#dot-subagent-执行受阻时) 处理该轮派单。
+
+**Dot 主对话默认静默。** 派单和巡检只在需要你介入时告警，例如同一派单 ID 出现不同回执、补发失败或无法核实送达。同一阻塞只提醒一次。业务受阻但回执已经入队或送达时，在原 Codex 会话处理。日常进度可在 DotCrew 查看。
+
+## 引导某一轮任务
+
+默认发新派单。只有派单后你补充或修改正在执行的任务时，才用引导。原任务结束后，追加工作另发新派单。
+
+1. 本机 Codex 按 [Skill 的引导步骤](.agents/skills/call-dot-subagent/SKILL.md#引导某一轮) 直接修改**原派单评论**中对应的段落，保留其余内容。原链接保持不变，指向最新的任务要求。
+2. 回读确认修改已生效后，在同一控制 PR 新发一条只负责触发的顶层评论。**直接编辑 PR 评论无法触发云端 Dot；只有新建触发评论才会通知它。**
+
+   ```text
+   /steer-dot-subagent
+   任务：https://github.com/<owner>/<repo>/pull/<PR号>#issuecomment-<原评论ID>
+   threadId：<当前 Codex 会话的完整 ID>
+   ```
+
+3. 云端 Dot 确认原执行者仍在运行且没有停止请求后，用 `collaboration.send_message` 通知它重读原评论。执行者只根据最新正文的变化调整后续工作，不另起一轮，也不单独发回执。「引导请求已提交」只表示触发评论已发布。
+
+启用前一起同步本机 Skill 和[云端规则](AUTOMATION.md#引导)。GitHub 仍监听新评论；若按指令过滤，保留 `/steer-dot-subagent`。
+
+## 暂停某一轮任务
+
+在发单的 Codex 会话里说清要暂停哪一轮。这里的「暂停」会结束这一轮执行，保留已经产生的改动和提交。想继续时发一条新派单。同一个 PR 上的其他任务照常运行。已发出的外部操作和后台进程可能继续运行。
+
+1. **本机 Codex 发停止请求。** 按 [Skill 的停止步骤](.agents/skills/call-dot-subagent/SKILL.md#停止某一轮)，在当前会话的控制 PR 发一条新的顶层评论。`threadId` 来自当前 Codex 会话。评论发出后，本机 Codex 提示「停止请求已提交」，随后结束当前回合。是否已经停止，以后续回执为准。
+
+   ```text
+   /stop-dot-subagent
+   任务：https://github.com/<owner>/<repo>/pull/<PR号>#issuecomment-<原评论ID>
+   threadId：<当前 Codex 会话的完整 ID>
+   ```
+
+2. **云端 Dot 定位任务。** Dot 用链接里的 PR 号和原评论 ID 找到这一轮的 Dot subagent。`threadId` 用于把回执送回当前会话。Dot subagent 能响应时，Dot 发出停止指令，Dot subagent 停止业务操作后直接向当前会话回报停止结果和已知进度。若确认 Dot subagent 卡在审批无法响应，或仍在运行且无法自行停止，Dot 会强制中断并核对退出状态。
+3. **通知 Dot subagent 回执。** 排队中取消、本轮已完成、已确认强制中断，或复核后按未派遣处理时，Dot 安排通知 Dot subagent。它用 `receipt.mjs` 先检查原会话，按需发送固定通知并报告结果。完整分支见 [自动化停止规则](AUTOMATION.md#停止)。
 
 ## 在 Mac 上看队列
 
-准备 Swift 命令行工具、Node.js 和已登录的 GitHub CLI。在本仓库执行以下命令。
+首次使用时，先在菜单栏选择自己的 GitHub 控制仓库。只启用一个账号时，所有新单都发给它。启用多个账号后，[项目技能](.agents/skills/call-dot-subagent/SKILL.md)按菜单栏的[派单策略](#切换派单策略)选仓。每个 Dot 只处理自己的仓库。GitHub 保存原单和表情。菜单栏读取这些记录，并在 Mac 上保存参与派单的仓库。退出应用不影响派单。
 
-```bash
-scripts/dot-menu.sh
-```
-
-脚本构建并打开 `~/Applications/DotCrew.app`。下次直接打开该应用。更新应用或更换 Node.js、gh 安装路径时，先用弹窗右上角的电源按钮退出，再重新构建。应用启动、打开面板、点击刷新和每隔 5 分钟都会读取 GitHub。弹窗打开且仍有未确认提醒的待接单任务时，每 15 秒刷新一次。已请求停止的任务不触发高频刷新。
+下次直接打开 `~/Applications/DotCrew.app`。更新应用或更换 Node.js、gh 安装路径时，先用弹窗右上角的电源按钮退出，再重新构建。应用启动、打开面板、点击刷新和每隔 5 分钟都会读取 GitHub。弹窗打开且仍有未确认提醒的待接单任务时，每 15 秒刷新一次。已请求停止的任务不触发高频刷新。
 
 - 菜单栏里每只小幽灵代表一个 Dot。在「菜单栏显示」里，点击账号右侧的圆头、蝴蝶结、尖角、皇冠或光环即可更换造型。每个账号都能任选，调整显示顺序或派单优先级时，造型跟着账号走。点「还原」会重置所有菜单栏显示偏好，造型恢复为按添加顺序循环分配。
 - 幽灵的水位越高，运行任务越多。空闲时闭眼，满载时变红。`?` 表示状态待核实。悬停可查看各账号的运行和排队数量。弹窗右上角显示打开的 Codex 客户端数。
@@ -45,77 +192,6 @@ scripts/dot-menu.sh
 - **手动排序**时，直接上下拖动左侧账号，越靠上越优先。也可以用 Tab 聚焦账号后按 ↑ 或 ↓ 调整。松手即保存，点「撤销」可还原上一次排序。切回轮流派单不会清除手动顺序。
 
 两种模式都按每个 Dot 的 6 个名额估算。先扣除 GitHub 上运行中、待接单和排队中的任务，再逐单扣除本批名额。多个账号参与时，状态读取不全会暂停本次选仓并提示核实。例如手动排序时，第一个账号有 4 单运行、1 单待接单，新发 3 单时，它先接 1 单，另 2 单顺延。全部满员后，剩余任务按手动顺序轮流排队。并发会话可能读取同一份记录，实际能否立即执行由各 Dot 核实。
-
-## 配置派单仓库
-
-1. 在菜单栏点小幽灵，首次使用时直接点「添加派单账号」。以后从「账号设置」→「派单仓库」添加。填写显示名称，为每个 Dot 选择一个独立的个人或组织仓库。你需要有写权限，仓库里要有 `main` 分支。列表来自 GitHub 最近更新的 100 个仓库，也可手动输入 `owner/repo`。保存后新账号默认暂停接单。
-2. 进入这个账号的「派单设置」，点「复制完整配置」，粘贴至**对应账号的 Dot 主会话**。剪贴板包含创建要求、[派单规则](AUTOMATION.md)和[巡检规则](polling.md)的完整正文。确认该 Dot 已连接同一台 Mac，只监听这个仓库的 PR 新评论，并在同一会话每小时巡检。菜单栏不会向 Dot 发送消息。
-3. 点「检查连接」。菜单栏通过 gh 检查仓库写权限、`main` 分支和已有接单记录。没有接单记录的新仓库也能配置。历史记录无法证明云端规则当前已启用。发单、登记状态和菜单栏使用同一个 gh 身份。Dot 在 Mac 上需要能调用 Node.js、Codex CLI 和 gh。
-4. 发单项目使用[新版完整技能](.agents/skills/call-dot-subagent)，含 `references/` 和 `scripts/`。核对云端规则后，打开「参与派单」，点「保存更改」。接入多个账号时，按[联调步骤](docs/github-dispatch.md#接入前的小规模验证)验证。
-5. 需要暂停时关闭同一开关并保存。下次选仓跳过这个账号，旧单继续显示、接收引导和停止请求。换仓时先暂停旧仓库，再添加新账号。可在列表中点「关联 Chrome」设置网页审批，这一步不改变派单开关。
-
-菜单栏与项目技能共用 `~/.config/call-dot-subagent/dots.json`，无需手动编辑。`dots` 保存账号，`strategy` 选择轮流派单（`roundRobin`）或手动排序（`manual`），`priority` 按优先级从高到低保存全部仓库名。每个账号都能改名和暂停。没有配置仓库或全部暂停时，技能会停止选仓并提示你在菜单栏设置。
-
-旧版账号数组仍按轮流派单读取，保存时写入新版格式。原配置中没有 `enabled` 字段的账号保持启用。下面的示例只向第一个仓库派新单。
-
-```json
-{
-  "strategy": "roundRobin",
-  "priority": ["sample-org/control", "sample-org/control-2"],
-  "dots": [
-    {"name":"工作 Dot","repo":"sample-org/control","enabled":true},
-    {"name":"备用 Dot","repo":"sample-org/control-2","enabled":false}
-  ]
-}
-```
-
-用以下命令只读检查。第一条为三单选仓，第二条查看各仓库的统计和派单链接。两条命令都不发布派单。
-
-```bash
-node .agents/skills/call-dot-subagent/scripts/dot.mjs route 3
-node .agents/skills/call-dot-subagent/scripts/dot.mjs status
-```
-
-控制 PR 的派单评论构成一条持续任务流。评论可以陆续到达，同一个 PR 也可以收到多轮派单。Dot 每收到一条有效新派单，就按原评论 ID 核对该轮的派遣和停止状态，符合条件就派一个 Dot subagent。先到的先派，互不冲突的任务可以并行。
-
-```mermaid
-sequenceDiagram
-    participant C as 原 Codex 会话
-    participant G as GitHub 控制 PR
-    participant D as 云端 Dot
-    participant W as 本轮 Dot subagent
-    participant N as 通知 Dot subagent
-    participant L as 用户电脑上的业务工作区
-    C->>G: 发一条带任务和回执地址的新评论
-    G->>D: webhook 通知有新评论
-    D->>W: 启动 Dot subagent，只交付原评论链接
-    W->>G: 读取这一条原评论
-    W->>L: 在指定目录执行本轮任务
-    L-->>W: 得到改动、检查结果或阻塞信息
-    W->>C: 按原会话 ID 用 receipt.mjs 投递
-    W->>D: 报告回执入队或已在历史中的结果
-    opt Dot subagent 无法确认送达
-        W->>D: 交接原回执和送达状态
-        D->>N: 交接原始回执、消息 ID 和投递结果
-        N->>C: 先查队列和历史，确认缺失后才补发
-        N-->>D: 返回核实结果
-    end
-    D->>G: 更新原评论表情
-```
-
-## 一轮任务怎么走
-
-1. **原会话选对派单入口。** 先按同批独立任务数选仓，再在业务项目中取得当前会话的真实链接 `codex://threads/<thread-id>`。在**控制仓库**用完整 ID 定位 `call-dot/<thread-id>` 分支，复用该分支上标题以 `[call-dot] ` 开头的开放 PR；还没有才按 [Skill 的步骤](.agents/skills/call-dot-subagent/SKILL.md) 创建。建控制分支不用切换业务分支。拿不到真实会话链接就先留草稿，不猜回执地址。
-2. **一条新评论就是一轮。** 按[评论模板](.agents/skills/call-dot-subagent/references/pr-comment-template.md)在 PR 的 **Conversation** 发新的顶层评论，首行是 `/call-dot-subagent`。写明业务工作区的绝对路径、原会话链接、本轮目标、必要背景、允许做什么以及怎样算完成。可选填推荐 Skill 在本机的 `SKILL.md` 绝对路径。只发允许分享到控制仓库的信息，不放凭据。
-3. **GitHub 通知，Dot 派单。** GitHub 的新评论事件只负责唤醒已配置的云端 Dot，并不执行任务。Dot 识别开放控制 PR 上符合约定的派单，为这一轮启动 `gpt-6.3-astra` Dot subagent（推理强度 `max`）。调用 `collaboration.spawn_agent` 时传入 `"fork_turns": "none"`。传给它的任务入口只有**这条原评论的直达链接**，不附聊天记录或旧评论。因此续派也得写全，不能只说“接着做”。
-4. **Dot subagent 在本机做事。** 它读原评论，确认目标设备，只在评论指定的本机业务工作目录（可以是独立的 Git worktree）按授权读文件、改代码或跑测试。只读任务不改代码；推荐 Skill 不增加权限。本机未连接、目录不可用或权限不足，就报告阻塞，不换到云端副本执行。
-5. **执行 Dot subagent 自己发回执。** 无论哪个 Dot 接单，都在目标设备上用原会话完整 ID 和派单 ID 运行 [receipt.mjs](.agents/skills/call-dot-subagent/scripts/receipt.mjs)。[thread.mjs](.agents/skills/call-dot-subagent/scripts/thread.mjs) 先查 Codex 的队列和历史，确认缺失才发送。默认排队，也可[启用回执直送](#回执直送)。回执写原派单链接、实际改动或发现、检查结果、提交或阻塞。脚本返回 `queued`（本次入队）、`already_queued`（同一份回执已在队列）或 `delivered`（已在历史）都算回执成功。Dot 立即标 👀，不等原会话处理。若用户随后删除队列中的回执，Dot 不会自动重发。原会话验收交付并决定是否续派。
-
-**例如：** 你想知道为什么导出 CSV 丢了列。第一轮写“只读检查导出逻辑，指出丢列的位置，不改文件”。在原会话收到定位结果后，若决定修复，就按下一轮选仓结果发第二条评论。除了工作目录和回执地址，还要把第一轮定位到的文件、期望保留的列和要跑的回归测试写清楚。第二轮的 Dot subagent 不会看到第一轮对话。
-
-如果 Dot subagent 回报任务受阻，原会话按 [Skill 的阻塞处理流程](.agents/skills/call-dot-subagent/SKILL.md#dot-subagent-执行受阻时) 处理该轮派单。
-
-**Dot 主对话默认静默。** 派单和巡检只在需要你介入时告警，例如同一派单 ID 出现不同回执、补发失败或无法核实送达。同一阻塞只提醒一次。业务受阻但回执已经入队或送达时，在原 Codex 会话处理。日常进度可在 DotCrew 查看。
 
 ## 回执直送
 
@@ -156,61 +232,11 @@ node .agents/skills/call-dot-subagent/scripts/receipt.mjs --queue "<原会话完
 
 ![派单回执巡检自动化任务配置截图](https://p5.ssl.qhimg.com/d/inn/fdced8d76c44/upload_screenshot_1796696487.png)
 
-## 引导某一轮任务
-
-默认发新派单。只有派单后你补充或修改正在执行的任务时，才用引导。原任务结束后，追加工作另发新派单。
-
-1. 本机 Codex 按 [Skill 的引导步骤](.agents/skills/call-dot-subagent/SKILL.md#引导某一轮) 直接修改**原派单评论**中对应的段落，保留其余内容。原链接保持不变，指向最新的任务要求。
-2. 回读确认修改已生效后，在同一控制 PR 新发一条只负责触发的顶层评论。**直接编辑 PR 评论无法触发云端 Dot；只有新建触发评论才会通知它。**
-
-   ```text
-   /steer-dot-subagent
-   任务：https://github.com/<owner>/<repo>/pull/<PR号>#issuecomment-<原评论ID>
-   threadId：<当前 Codex 会话的完整 ID>
-   ```
-
-3. 云端 Dot 确认原执行者仍在运行且没有停止请求后，用 `collaboration.send_message` 通知它重读原评论。执行者只根据最新正文的变化调整后续工作，不另起一轮，也不单独发回执。「引导请求已提交」只表示触发评论已发布。
-
-启用前一起同步本机 Skill 和[云端规则](AUTOMATION.md#引导)。GitHub 仍监听新评论；若按指令过滤，保留 `/steer-dot-subagent`。
-
-## 暂停某一轮任务
-
-在发单的 Codex 会话里说清要暂停哪一轮。这里的「暂停」会结束这一轮执行，保留已经产生的改动和提交。想继续时发一条新派单。同一个 PR 上的其他任务照常运行。已发出的外部操作和后台进程可能继续运行。
-
-1. **本机 Codex 发停止请求。** 按 [Skill 的停止步骤](.agents/skills/call-dot-subagent/SKILL.md#停止某一轮)，在当前会话的控制 PR 发一条新的顶层评论。`threadId` 来自当前 Codex 会话。评论发出后，本机 Codex 提示「停止请求已提交」，随后结束当前回合。是否已经停止，以后续回执为准。
-
-   ```text
-   /stop-dot-subagent
-   任务：https://github.com/<owner>/<repo>/pull/<PR号>#issuecomment-<原评论ID>
-   threadId：<当前 Codex 会话的完整 ID>
-   ```
-
-2. **云端 Dot 定位任务。** Dot 用链接里的 PR 号和原评论 ID 找到这一轮的 Dot subagent。`threadId` 用于把回执送回当前会话。Dot subagent 能响应时，Dot 发出停止指令，Dot subagent 停止业务操作后直接向当前会话回报停止结果和已知进度。若确认 Dot subagent 卡在审批无法响应，或仍在运行且无法自行停止，Dot 会强制中断并核对退出状态。
-3. **通知 Dot subagent 回执。** 排队中取消、本轮已完成、已确认强制中断，或复核后按未派遣处理时，Dot 安排通知 Dot subagent。它用 `receipt.mjs` 先检查原会话，按需发送固定通知并报告结果。完整分支见 [自动化停止规则](AUTOMATION.md#停止)。
-
-## 接入前需要什么
-
-- **发单端：** 把完整的 [`call-dot-subagent/` 目录](.agents/skills/call-dot-subagent)（含 `references/` 和 `scripts/`）放入业务项目的 `.agents/skills/`。发单的 Codex 需要可用的 `gh` 和控制仓库访问权限；仅在已获准派遣时发布。
-- **云端：** 按[下方步骤](#创建-dot-自动化规则)配置能接收该仓库 PR 新评论事件的 Dot 自动化，并让执行 Dot subagent 能读取原评论。克隆仓库或复制 Skill 不会自动安装监听服务。允许用户从这个入口发单，不表示第三方评论也得到授权。
-- **本机：** 目标电脑须已连接，指定业务工作区可访问，且有本轮操作所需的权限。新单回报需要 Node.js、支持消息队列的 Codex CLI 和派单指定的脚本目录。
-
-不同 Codex 会话用各自的控制分支和 PR，**只隔离派单，不隔离业务文件**。互不冲突的任务可以并行派发；依赖上轮结果的任务，要等收到上轮结果再派。不要重复发布同一任务。
-
-此前已在单 Dot 实际派单中跑通“GitHub 事件 → 云端派遣 → 本机执行 → 原会话回读”。这验证的是消息和执行路径，不代表每轮都能送达，也不代替业务任务自己的验收。
-
-### 创建 Dot 自动化规则
-
-在「派单设置」点「复制完整配置」，可一次配置两条规则。分开创建时，点「复制派单原文」或「复制巡检原文」，分别填入开放 PR 新建顶层评论的触发器和每小时巡检的正文。保存后回读两份正文，与复制内容逐字核对。
-
-每次复制时，菜单栏通过 `gh api user` 从 GitHub 读取当前登录名，填入 `{{GITHUB_LOGIN}}`。所选仓库全名填入 `{{GITHUB_REPOSITORY}}`，保留实际的个人或组织所有者。模板中的其他占位符留给 Dot 执行时填写。登录名获取失败时保留原剪贴板。两份模板随应用打包，修改模板后需重新构建应用。已配置的云端规则不会自动更新。请为每个账号分别复制新版完整配置，交给对应的 Dot 主会话更新已有两条规则。
-
-![指挥 Dot 创建自动化规则的配置参考图](https://p4.ssl.qhimg.com/d/inn/b3c62b731e1c/upload_screenshot_1796095165.png)
-
 ## 网页 Dot 后台审批
 
 ### 从菜单栏接入
 
-安装好 [DotCrew](#在-mac-上看队列) 后，从菜单栏点小幽灵。**每个 ChatGPT 账号选一份独立的 Chrome 个人资料**。同一份资料里的标签共享登录。创建本地资料无需额外的 Google 账号。
+安装好 [DotCrew](#快速开始) 后，从菜单栏点小幽灵。**每个 ChatGPT 账号选一份独立的 Chrome 个人资料**。同一份资料里的标签共享登录。创建本地资料无需额外的 Google 账号。
 
 1. 点「账号设置」→「网页审批」→「关联 Chrome 资料」，选择已配置的 Dot。建议先连接已在用的资料。没有派单仓库也能选「仅接入网页审批」。要让这个账号接单，还需[接入派单仓库](#配置派单仓库)。
 2. 选一份资料。已有插件会标「已装插件」。新增资料时点 Chrome 右上角头像，选「添加 Chrome 个人资料」，不登录 Google 账号继续。用 Dot 名称和颜色区分。回到小幽灵，在「网页审批」点「继续设置」就能接着操作。
