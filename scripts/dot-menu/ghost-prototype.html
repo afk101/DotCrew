@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- 临时原型：用 ?variant=A/B/C 比较三种用量待核实表情 -->
+<meta charset=utf-8><title>DotCrew · 用量待核实</title>
+<style>
+body{background:#f2f1f7;color:#262039;font:15px system-ui;margin:0;text-align:center}
+main{max-width:650px;margin:42px auto 110px}
+small{color:#736598;letter-spacing:2px;font-weight:600}
+h1{font-size:26px;margin:10px 0 24px}
+section{background:white;border-radius:22px;padding:18px;margin:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}
+section.active{box-shadow:0 0 0 2px #8364df}
+b{text-align:left;padding-left:6px;font-size:17px}
+span{color:#706882;font-size:13px}
+div{display:grid;place-items:center;border-radius:13px;padding:12px;background:linear-gradient(120deg,#302843,#595072)}
+div.day{background:linear-gradient(120deg,#e6e1fc,#f9e5dd)}
+nav{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#241e35;color:white;border-radius:32px;white-space:nowrap;box-shadow:0 6px 25px #241e3533}
+button{font:22px system-ui;color:white;background:none;border:none;padding:11px 22px;cursor:pointer}
+</style>
+<main><small>DOTCREW　/　菜单栏原型</small><h1>用量待核实</h1><article></article></main>
+<nav><button onclick="move(-1)">←</button><output></output><button onclick="move(1)">→</button></nav>
+<script src="ghost-config.js"></script><script src="usage.js"></script>
+<script>
+const names=['A　圈圈眼','B　晕晕眼','C　发懵脸']
+const live={accounts:ghostConfig.forms.map(()=>({error:true})),display:{}}
+const originalFace=drawFace
+let selected=Math.max(0,'ABC'.indexOf(new URLSearchParams(location.search).get('variant') || 'B'))
+function paintFace(c,style){
+ c.strokeStyle=c.fillStyle
+ c.lineCap=c.lineJoin='round'
+ c.lineWidth=1.45
+ if(style===0){
+  for(const x of [5.8,12.2]){
+   c.beginPath()
+   c.arc(x,12,1.88,0,2*Math.PI)
+   c.stroke()
+  }
+  c.stroke(new Path2D('M7.6 16q.7-1 1.4-.2t1.4-.2'))
+ }else if(style===1){
+  c.lineWidth=1.13
+  for(const x of [5.75,12.25]){
+   c.save()
+   c.translate(x,12.2)
+   c.stroke(new Path2D('M-1.9 1.7C-4 -1.6 .3 -4 1.95 -1.45C3.55 1.4 .05 3.35 -.92 1.05Q-1.55 -.85 .51 -.48'))
+   c.restore()
+  }
+  drawDot(c,9,16.5,.95)
+ }else{
+  drawDot(c,5.9,11.6,1.65)
+  drawDot(c,12.2,12.8,1.15)
+  c.stroke(new Path2D('M7.6 16.1l2.6-.8'))
+ }
+}
+function sample(style,day,zoom){
+ const canvas=document.createElement('canvas')
+ canvas.width=98*zoom*4
+ canvas.height=22*zoom*4
+ canvas.style.width=98*zoom+'px'
+ const c=canvas.getContext('2d')
+ c.scale(zoom*4,zoom*4)
+ drawFace=(ctx,load,unknown)=>unknown?paintFace(ctx,style):originalFace(ctx,load,false)
+ for(let i=0;i<5;i++){
+  drawGhost(c,i,day?ghostConfig.light:ghostConfig.dark)
+  c.translate(20,0)
+ }
+ return canvas
+}
+function render(){
+ document.querySelector('output').value=names[selected]
+ const list=document.querySelector('article')
+ list.replaceChildren()
+ names.forEach((name,i)=>{
+  const row=document.createElement('section')
+  if(i===selected)row.className='active'
+  row.innerHTML='<b>'+name+'</b><span>菜单栏原尺寸</span>'
+  for(const day of [false,true]){
+   for(const zoom of [Math.min(2.5,(innerWidth-84)/196),1]){
+    const box=document.createElement('div')
+    if(day)box.className='day'
+    box.append(sample(i,day,zoom))
+    row.append(box)
+   }
+  }
+  list.append(row)
+ })
+}
+function move(delta){
+ selected=(selected+delta+3)%3
+ history.replaceState(null,'','?variant='+'ABC'[selected])
+ render()
+}
+onkeydown=e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)}
+render()
+</script>

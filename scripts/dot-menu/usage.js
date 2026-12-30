@@ -63,9 +63,12 @@ function drawHeadwear(c,form,theme){
 
 function drawFace(c,load,uncertain){
  if(uncertain){
-  c.font='750 12px -apple-system, sans-serif'
-  c.textAlign='center'
-  c.fillText('?',9,16.5)
+  c.strokeStyle=c.fillStyle
+  c.lineWidth=1.45
+  c.lineCap='round'
+  drawDot(c,5.9,11.6,1.65)
+  drawDot(c,12.2,12.8,1.15)
+  c.stroke(ghostConfig.uncertainMouth)
  }else if(load===0||load===1){
   c.strokeStyle=c.fillStyle
   c.lineWidth=1.6
