@@ -123,6 +123,17 @@ test("补开核对关联，恢复错开的定时器，只读检查当前主会�
     assert.deepEqual([history.opened,history.updated,history.reloaded],[[],[],[]]);
 });
 
+test("插件重载后的第一轮检查只读，不按自动审批开关点击网页", async () => {
+    const {browser,history,listeners,settle,reports} = await recoveryFixture([{...regularTab,url:roomURL}],"upgrade");
+    browser.local.autoAllow = true;
+    listeners.installed({reason:"update"});
+    await settle();
+    assert.deepEqual(browser.lastCommand,{action:"inspect"});
+    assert.deepEqual(history.opened,[]);
+    assert.equal(reports.at(-1).monitoring,true);
+    assert.equal(reports.at(-1).autoAllow,true);
+});
+
 test("连续补开只恢复一个后台标签，缺权限和登录失效分别上报", async () => {
     const {browser,history,ensure,settle,reports} = await recoveryFixture([{...regularTab}],"ensure-tab");
     await Promise.all([ensure(),ensure()]);

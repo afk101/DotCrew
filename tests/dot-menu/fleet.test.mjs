@@ -45,6 +45,10 @@ test("只统计开启派单且正式关联的网页，客户端全开时仍能�
     assert.match(view.fleetHeader(),/网页检查 1\/2/);
     browser.reports.b=ready;
     assert.doesNotMatch(view.fleetHeader(),/data-fleet="start"/);
+    browser.extensionVersion="0.5.1";
+    assert.match(view.fleetHeader(),/网页检查 0\/2.*一键补开/);
+    ready.version=browser.extensionVersion;
+    assert.doesNotMatch(view.fleetHeader(),/data-fleet="start"/);
     browser.chromeStarted=0;
     assert.match(view.fleetHeader(),/网页检查 0\/2.*一键补开/);
     browser.chromeStarted=100;

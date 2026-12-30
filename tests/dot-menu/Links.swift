@@ -77,6 +77,7 @@ enum Links {
         let pending = try saved.finishConnection()
         precondition(!pending)
         var ready = report(firstToken, "ready", now)
+        ready.version = info.version
         ready.approvals = 2
         ready.monitoring = true
         ready.questions = 1
@@ -98,6 +99,15 @@ enum Links {
         // 即使共用桌面配置，也要按正式关联逐份联系插件，不能用草稿、暂停或仅网页的资料。
         var fleet = ui
         let active = ui.links[0]
+        let ensure = WebCommand(id:UUID(), token:firstToken, room:"", action:"ensure", item:nil, value:info.version)
+        precondition(!ensure.confirmsCheck(ready), "旧检查不能确认重载")
+        var refreshed = report(firstToken,"ready",ensure.created.timeIntervalSince1970 * 1000 + 1)
+        refreshed.monitoring = true
+        refreshed.version = "0.4.2"
+        precondition(!ensure.confirmsCheck(refreshed), "原版本回应不能确认新版已运行")
+        refreshed.version = info.version
+        precondition(ensure.confirmsCheck(refreshed))
+        precondition(fleet.beginChecks(requested:nil,updatesOnly:true).isEmpty, "同版本不唤起，暂停派单不升级")
         fleet.links.append(ChromeLink(repo:"web:Default", name:"仅网页", profile:"Default", profileName:"测试"))
         fleet.draft = ChromeLink(repo:first.repo, name:"新资料", profile:"Default", profileName:"测试")
         fleet.profiles = ui.profiles.map { ChromeProfile(id:$0.id, name:$0.name, installed:true, issue:nil) }
@@ -105,7 +115,7 @@ enum Links {
         precondition(fleet.beginChecks(requested:nil) == [active])
         precondition(fleet.beginChecks(requested:nil).isEmpty)
         fleet.targets[1].enabled = nil
-        precondition(fleet.beginChecks(requested:second.repo) == [ui.links[1]])
+        precondition(fleet.beginChecks(requested:second.repo,updatesOnly:true) == [ui.links[1]])
         fleet.targets[0].enabled = false
         fleet.targets[1].enabled = false
         precondition(fleet.recoveryLinks(requested:nil).isEmpty)

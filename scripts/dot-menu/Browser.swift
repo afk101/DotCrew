@@ -17,6 +17,7 @@ struct DispatchSettings: Decodable {
 
 struct ExtensionInfo: Decodable {
     let directory: String
+    let version: String
     let origin: String
     let id: String
     let dotLandingPage: String
@@ -107,6 +108,7 @@ struct BrowserState: Encodable, Equatable {
     var reports: [String: WebReport] = [:]
     var checks: [String: WebCheck] = [:]
     var chromeStarted: Double = 0
+    var extensionVersion = ""
     var launcherPaused = false
     var error: String?
     var launcherError = false
@@ -114,6 +116,7 @@ struct BrowserState: Encodable, Equatable {
     mutating func refresh() throws {
         dispatchLoaded = false
         let info = try ExtensionInfo.load()
+        extensionVersion = info.version
         let dispatch = try info.readDispatch()
         targets = dispatch.dots
         dispatchLoaded = true
@@ -141,11 +144,12 @@ struct BrowserState: Encodable, Equatable {
         return links.filter { enabled.contains($0.repo) && (requested == nil || requested == $0.repo) }
     }
 
-    mutating func beginChecks(requested: String?) -> [ChromeLink] {
+    mutating func beginChecks(requested: String?, updatesOnly: Bool = false) -> [ChromeLink] {
         guard error == nil else { return [] }
         let selected = recoveryLinks(requested:requested).filter { link in
             checks[link.token.uuidString]?.outcome != "checking" &&
-                profiles.contains { $0.id == link.profile && $0.installed }
+                profiles.contains { $0.id == link.profile && $0.installed } &&
+                (!updatesOnly || link.report()?.version != extensionVersion)
         }
         for link in selected { checks[link.token.uuidString] = WebCheck() }
         return selected

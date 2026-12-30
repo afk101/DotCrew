@@ -12,7 +12,7 @@ const linkedName = link => live.browser.targets.find(d=>d.repo===link.repo)?.nam
 const profileOf = link => live.browser.profiles.find(p=>p.id===link.profile)
 function installHelp(p){
  if(p.issue==='wrongDirectory')return ['插件目录不匹配','请先停用这份资料里的旧版「Dot 网页审批提醒」，再加载 Finder 标出的文件夹。']
- if(p.issue==='disabled')return ['插件已停用','请在扩展管理页启用「Dot 网页审批提醒」，再点一次重新加载。']
+ if(p.issue==='disabled')return ['插件已停用','请在扩展管理页开启开发者模式，启用「Dot 网页审批提醒」后重试。']
  return ['尚未检测到插件','请在当前资料中加载 Finder 标出的整个 dot-approval-web 文件夹。']
 }
 
@@ -95,8 +95,8 @@ function setupPage(b,d){
  const p=profileOf(d)
  if(!p)return guideText('找不到这份资料','请检查 Chrome 个人资料是否已移除。')+guideButton('backProfile','重新选择','primary')
  const warning='<p class="alert">插件默认自动允许审批、提交问题的第一项。点插件图标可分别关闭。</p>'
- if(d.step==='login'&&p.installed)return guideText('已找到网页审批插件','如果刚升级，请先在扩展管理页找到「Dot 网页审批提醒」，点一次重新加载。已有登录会保留。')+
-  '<div class="sketch"><b>Dot 网页审批提醒</b>→<b class="outlined">↻ 重新加载</b></div>'+warning+
+ if(d.step==='login'&&p.installed)return guideText('已找到网页审批插件','直接连接这份资料，保留已有登录。连接后，参与派单的账号会在检查网页时按需自动重载插件。')+
+  '<div class="sketch"><b>Dot 网页审批提醒</b>→<b class="outlined">连接菜单栏</b></div>'+warning+
   guideButton('next','连接现有插件 ↗','primary')+guideButton('extensions','打开扩展管理页 ↗','secondary')+
   '<p>等待插件连接。连接后如需登录，可直接回到对应的 Dot 页面。</p>'
  if(d.step==='login')return guideText('登录 ChatGPT','用这个账号原来的方式登录，然后打开它的 Dot 主对话。已经打开就直接继续。')+

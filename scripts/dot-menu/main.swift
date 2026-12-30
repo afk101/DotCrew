@@ -43,6 +43,7 @@ import WebKit
         }
         installEditMenu()
         checkBrowser()
+        updatePlugins()
         discoverProfiles()
         loadAccounts(preview: true)
         DispatchQueue.main.asyncAfter(deadline: .now() + MenuConfig.statusLayoutDelay) {
@@ -515,6 +516,19 @@ extension Menu {
         publish()
     }
 
+    private func updatePlugins() {
+        guard !state.browser.recoveryLinks(requested:nil).isEmpty else { return }
+        Task {
+            let paused = await Task.detached { Desktop.webLauncherPaused() }.value
+            state.browser.launcherPaused = paused
+            guard !paused else { return publish() }
+            for link in state.browser.beginChecks(requested:nil, updatesOnly:true) {
+                Task { await checkPlugin(link) }
+            }
+            publish()
+        }
+    }
+
     private func recoverClients(requested: String?, includeDesktop: Bool) {
         guard state.browser.dispatchLoaded else { return }
         // 两路只共用派单名单。一边缺少绑定或读取失败时，另一边仍可恢复。
@@ -547,12 +561,13 @@ extension Menu {
         let key = link.token.uuidString
         guard let check = state.browser.checks[key] else { return }
         DailyLog.write("check \(link.profile) start")
-        let command = WebCommand(id:UUID(), token:link.token, room:"", action:"ensure", item:nil, value:"")
+        let command = WebCommand(id:UUID(), token:link.token, room:"", action:"ensure", item:nil,
+                                 value:state.browser.extensionVersion)
         let result = await sendWebCommand(command, link:link)
         checkBrowser()
         guard state.browser.checks[key] == check else { return }
         // 失败后不再使用本轮之前的成功记录。后续定时检查可自动恢复状态。
-        let outcome = ["checked", "changed", "timer", "failed"].contains(result) ? result : "unknown"
+        let outcome = ["checked", "changed", "timer", "failed", "reloadFailed"].contains(result) ? result : "unknown"
         state.browser.checks[key] = outcome == "checked" ? nil : WebCheck(outcome:outcome)
         DailyLog.write("check \(link.profile) \(outcome)")
         publish()
@@ -737,17 +752,22 @@ extension Menu {
         do {
             let browser = state.browser
             try await Task.detached { try browser.runCommand(command, link:link) }.value
+            var reloading = false
             while -command.created.timeIntervalSinceNow < MenuConfig.commandLifetime {
                 try await Task.sleep(nanoseconds: MenuConfig.resultPoll)
                 guard let outcome = try? String(contentsOf: result, encoding: .utf8) else { continue }
                 // 命令回执和网页报告由两个短进程写入，到达顺序不固定。
-                if command.action == "ensure", outcome == "checked" {
-                    guard let report = link.report(), report.checked >= command.created.timeIntervalSince1970 * 1000,
-                          report.monitoring != nil else { continue }
+                if command.action == "ensure", outcome == "checked" || outcome == "reloading" {
+                    if outcome == "reloading", !reloading {
+                        DailyLog.write("reload \(link.profile) version=\(command.value)")
+                        reloading = true
+                    }
+                    guard command.confirmsCheck(link.report()) else { continue }
+                    return "checked"
                 }
                 return outcome
             }
-            return "unknown"
+            return reloading ? "reloadFailed" : "unknown"
         } catch { return "failed" }
     }
 }

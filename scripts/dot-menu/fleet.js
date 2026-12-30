@@ -64,12 +64,13 @@ function webHealth(link){
  if(!p?.installed)return {label:guideStatus(link,p)[0],repair:true}
  if(check?.outcome==='checking')return {label:'正在检查…',checking:true}
  if(check&&!(report?.checked>check.since)){
-  const labels={timer:'定时检查未启动',changed:'请重新加载插件或核对关联',failed:'未能唤起插件',unknown:'未收到插件回应'}
+  const labels={timer:'定时检查未启动',changed:'请核对插件关联',failed:'未能唤起插件',unknown:'未收到插件回应',reloadFailed:'未收到新版插件回应，请重试'}
   return {label:labels[check.outcome]}
  }
  if(!b.chromeStarted)return {label:'Chrome 未运行'}
  if(!report||report.checked<b.chromeStarted)return {label:'等待插件回应'}
- if(report.monitoring==null)return {label:'请在 Chrome 重新加载插件'}
+ if(b.extensionVersion&&report.version!==b.extensionVersion)return {label:'插件待更新'}
+ if(report.monitoring==null)return {label:'等待定时检查确认'}
  if(!report.monitoring)return {label:'定时检查未启动'}
  if(report.kind==='ready'&&report.room)return {label:'检查正常',ready:true}
  const labels={login:'需要登录',loading:'正在加载',permission:'缺少站点权限',offline:'网络已断开',changed:'请核对原会话'}

@@ -227,8 +227,8 @@ async function scan(refresh, retry, inspectOnly = false) {
 
 // 分钟轮询与重载读回串行完成，避免前一轮请求尚未读回时再次重载。
 let queued = Promise.resolve();
-function enqueueScan(refresh, retry = false) {
-    queued = queued.catch(() => {}).then(() => scan(refresh, retry)).catch(() => report("?", "本轮 Dot 状态未确认"));
+function enqueueScan(refresh, retry = false, inspectOnly = false) {
+    queued = queued.catch(() => {}).then(() => scan(refresh, retry, inspectOnly)).catch(() => report("?", "本轮 Dot 状态未确认"));
     return queued;
 }
 
@@ -239,13 +239,14 @@ async function ensurePolling() {
     }
 }
 
-async function start() {
+async function start(updating = false) {
     void record();
     await ensurePolling();
-    enqueueScan(false);
+    // 升级后的首次读回只核对页面，不因更新插件而执行审批或回答。
+    enqueueScan(false, false, updating);
 }
 
-chrome.runtime.onInstalled.addListener(() => void start().catch(() => report("?", "Dot 定时器启动未确认")));
+chrome.runtime.onInstalled.addListener(details => void start(details?.reason === "update").catch(() => report("?", "Dot 定时器启动未确认")));
 chrome.runtime.onStartup.addListener(() => void start().catch(() => report("?", "Dot 定时器启动未确认")));
 chrome.alarms.onAlarm.addListener(alarm => {
     if (alarm.name === logKey) void record();

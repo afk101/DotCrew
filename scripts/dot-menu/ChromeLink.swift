@@ -104,6 +104,12 @@ struct WebCommand: Codable {
     let value: String
     var created = Date()
 
+    func confirmsCheck(_ report: WebReport?) -> Bool {
+        guard let report else { return false }
+        return report.token == token && report.checked >= created.timeIntervalSince1970 * 1000 &&
+            report.version == value && report.monitoring != nil
+    }
+
     static func file(_ id: UUID) -> URL {
         MenuConfig.support.appendingPathComponent(id.uuidString + ".request")
     }

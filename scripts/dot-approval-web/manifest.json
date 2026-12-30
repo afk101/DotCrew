@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Dot 网页审批提醒",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "在后台维持 Dot 网页标签，处理网页审批和二次确认。",
   "permissions": ["alarms", "scripting", "storage"],
   "optional_permissions": ["nativeMessaging"],
