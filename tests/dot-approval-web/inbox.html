@@ -4,7 +4,7 @@
 <div class="message-row" data-message-id="note">普通聊天</div>
 <div class="message-row self" data-message-id="self">[DOTCREW_BLOCKED] 自己发的示例</div>
 <div class="message-row" data-message-id="blocked">[DOTCREW_BLOCKED]<br>需要选目录</div>
-<div class="message-row" data-message-id="receipt">[DOTCREW_RESULT 00000000-0000-4000-8000-000000000000 OK UNKNOWN]</div>
+<div class="message-row" data-message-id="receipt">两条自动化正文已更新。</div>
 <div class="message-row" data-message-id="approval">
   允许读取日志？<div role="group" aria-label="操作审批">
     <button data-option-picker-choice aria-pressed="false">拒绝</button>
@@ -33,7 +33,7 @@ document.querySelector('[aria-label="发送"]').onclick = () => {
 const check = (ok, detail) => {if (!ok) throw Error(detail)};
 try {
     const result = await scan({action:"inspect"});
-    check(result.items.length===2 && Object.values(result.updates)[0].join()==="OK,UNKNOWN","待办和规则回读");
+    check(result.items.length===2 && !("updates" in result),"只提取待办，不解析更新回复");
     const [alert,approval] = result.items;
     const reply = {action:"reply",item:alert,value:"请使用 reports"};
     editor.value = "未发送";
@@ -45,7 +45,8 @@ try {
     const button = document.querySelectorAll("[data-option-picker-choice]")[1];
     button.onclick = () => {button.setAttribute("aria-pressed","true");button.disabled=true};
     check((await scan({action:"choose",item:approval,value:"允许一次"})).outcome==="done","选择后读回");
-    check((await scan({action:"rules",value:"只更新两条规则\n\n正文"})).outcome==="sent" && messages.length===2,"规则更新");
+    const value="只更新两条规则\n\n正文";
+    check((await scan({action:"rules",value})).outcome==="sent" && messages.length===2 && messages[1]===value,"原样发送规则更新");
     document.querySelector("output").textContent = "PASS 过滤、核对、草稿、答复、审批、规则";
 } catch(error) {
     document.querySelector("output").textContent = "FAIL "+error.message;

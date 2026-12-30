@@ -694,7 +694,7 @@ extension Menu {
                           let room = link.report()?.room else { continue }
                     let id = UUID()
                     let setup = Setup(repo: repo, login: login, directory: Bundle.main.resourceURL!)
-                    guard let text = try? setup.update(id) else { continue }
+                    guard let text = try? setup.update() else { continue }
                     previews[repo] = ["id":id.uuidString, "value":text, "room":room, "token":link.token.uuidString, "login":login]
                 }
             }
@@ -716,7 +716,7 @@ extension Menu {
                   action == "reply" ? item.kind == "alert" : item.choices.contains(value) else { return "changed" }
         case "rules":
             guard let login = request["login"], state.browser.targets.contains(where: { $0.repo == repo }),
-                  let rendered = try? Setup(repo: repo, login: login, directory: Bundle.main.resourceURL!).update(id),
+                  let rendered = try? Setup(repo: repo, login: login, directory: Bundle.main.resourceURL!).update(),
                   rendered == value else { return "changed" }
         case "inspect": break
         default: return "changed"

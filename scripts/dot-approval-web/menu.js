@@ -8,7 +8,7 @@ export async function schedulePolling(slot) {
     await chrome.alarms.create(pollAlarm,{when:when-period>Date.now()?when-period:when,periodInMinutes:pollIntervalMinutes});
 }
 
-// 除检查状态、待办数量和两个开关，仅传递待办、规则回读及主会话定位信息。
+// 除检查状态、待办数量和两个开关，仅传递待办及主会话定位信息。
 export async function syncMenu(token) {
     const stored = (await chrome.storage.local.get(linkKey))[linkKey];
     if (!stored && !token) return;
@@ -21,7 +21,7 @@ export async function syncMenu(token) {
         ...(state?.version ? {version:state.version, ...(state.kind !== "ready" ? {reason:state.title} : {})} : {}),
         ...(state?.kind === "ready" ? {approvals: state.approvals, questions: state.questions,
             attention: Boolean(state.attention)} : {}),
-        ...(state?.room ? {room:state.room, items:state.items, updates:state.updates} : {}),
+        ...(state?.room ? {room:state.room, items:state.items} : {}),
         autoAllow, autoAnswer
     });
     // 较慢的旧检查不能覆盖用户刚刚建立的新关联。

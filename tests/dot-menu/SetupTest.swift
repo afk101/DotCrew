@@ -11,6 +11,11 @@ enum SetupTest {
             let repo = "example-org/dispatch-2"
             let setup = Setup(repo: repo, login: login, directory: directory)
             let full = try setup.render(.both)
+            let update = try setup.update()
+            let instruction = update.components(separatedBy:"【派单规则正文开始】")[0]
+            precondition(instruction.contains(repo) && instruction.contains("唯一定位") && instruction.contains("保留运行时占位符"))
+            precondition(!instruction.contains(login) && !instruction.contains("回复") && !instruction.contains("UNKNOWN"))
+            precondition(!update.contains("DOTCREW_RESULT"))
             for (kind, file) in [(Setup.Kind.dispatch, "AUTOMATION.md"), (.polling, "polling.md")] {
                 let template = try original(file)
                 let text = try setup.render(kind)
@@ -19,6 +24,7 @@ enum SetupTest {
                 precondition(text.contains(login) && text.contains(repo))
                 precondition(text.contains("{{原 PR 评论链接}}"))
                 precondition(full.components(separatedBy: text).count == 2)
+                precondition(update.components(separatedBy: text).count == 2)
             }
             // 配置说明、派单规则和巡检规则各使用一次当前账号和所选仓库。
             for value in [login, repo] {

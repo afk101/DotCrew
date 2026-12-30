@@ -1,4 +1,4 @@
-// Chrome 在指定网页内运行此函数。主对话可处理审批和问题卡，只提取待办及规则核对结果。
+// Chrome 在指定网页内运行此函数。主对话可处理审批和问题卡，只提取待办。
 export async function scanChatGPTPage(expectedURL, {
     readApprovals, actionDefaults, roomPath, groupLabels, choiceSelector, controls, signInSelector, draftSelector, command
 }) {
@@ -183,13 +183,11 @@ export async function scanChatGPTPage(expectedURL, {
     const labelOf = el => (el.querySelector(optionLabelSelector) ?? el).textContent.trim();
     const visibleMessages = () => Array.from(document.querySelectorAll(messageSelector)).filter(rendered);
     function collectInbox() {
-        const items = [], updates = {};
+        const items = [];
         for (const row of visibleMessages()) {
             const id = row.getAttribute("data-message-id");
             if (!id || row.matches(controls.ownMessage) || row.querySelector(controls.ownMessage)) continue;
             const text = row.innerText.trim();
-            const result = text.match(/^\[DOTCREW_RESULT ([A-Fa-f\d-]{36}) (OK|UNKNOWN) (OK|UNKNOWN)\]$/m);
-            if (result) updates[result[1].toUpperCase()] = result.slice(2);
             if (text.startsWith(controls.alertMarker)) {
                 items.push({id, kind:"alert", text:text.slice(controls.alertMarker.length).trim().slice(0,controls.maxPreview), choices:[]});
                 continue;
@@ -207,7 +205,7 @@ export async function scanChatGPTPage(expectedURL, {
                 items.push({id, kind:approval ? "approval" : "question", text:summary, choices});
             }
         }
-        return {items, updates};
+        return items;
     }
 
     async function choose(item) {
@@ -253,7 +251,7 @@ export async function scanChatGPTPage(expectedURL, {
     if (command && command.action !== "inspect") {
         if (dialogs().length) return {outcome:"dialog"};
         if (command.action === "rules") return {outcome:await sendText(command.value)};
-        const matches = collectInbox().items.filter(entry => entry.id === command.item?.id);
+        const matches = collectInbox().filter(entry => entry.id === command.item?.id);
         const [item] = matches;
         if (matches.length !== 1 || item.kind !== command.item.kind || item.text !== command.item.text) return {outcome:"changed"};
         if (command.action === "choose" && item.choices.includes(command.value)) return {outcome:await choose(item)};
@@ -284,5 +282,5 @@ export async function scanChatGPTPage(expectedURL, {
         if (!choices.some(settled) && choices.some(choice => !disabled(choice))) questions += 1;
     }
     return {ready: hasMessages, pending: approvals + questions, approvals, questions, submitting, dialog, hasDraft, confirmed,
-        ...collectInbox()};
+        items:collectInbox()};
 }

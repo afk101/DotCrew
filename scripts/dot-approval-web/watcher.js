@@ -69,7 +69,7 @@ async function report(badge, title, kind = "waiting", state) {
         kind, title, checked: Date.now(), version:chrome.runtime.getManifest?.().version,
         monitoring: (await chrome.alarms.get(pollAlarm))?.periodInMinutes === pollIntervalMinutes,
         success: state?.ready ? Date.now() : previous?.success,
-        room: state?.room, items: state?.items, updates: state?.updates,
+        room: state?.room, items: state?.items,
         approvals: state?.approvals, questions: state?.questions, attention: Boolean(state?.dialog || state?.submitting)
     };
     await chrome.storage.session.set({[statusKey]: status});

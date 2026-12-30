@@ -40,7 +40,6 @@ struct WebReport: Codable, Equatable {
     var reason: String?
     var room: String?
     var items: [InboxItem]?
-    var updates: [String: [String]]?
 
     var current: Bool {
         Date().timeIntervalSince1970 - checked / 1000 < MenuConfig.statusLifetime
@@ -85,7 +84,6 @@ struct ChromeSettings: Codable {
         if let previous = link.report(), report.kind != "ready", report.room == nil || report.room == previous.room {
             latest.room = previous.room
             latest.items = previous.items
-            latest.updates = previous.updates
         }
         try JSONEncoder().encode(latest).write(to: link.reportFile, options: .atomic)
         var reply = ["name": link.name, "profile": link.profileName]

@@ -160,18 +160,15 @@ function ruleReady(repo){
 function ruleStatus(repo){
  const preview=previews?.[repo]
  if(!preview)return ruleReady(repo)?'可预览':'请检查网页连接'
- const result=live.browser.reports[repo]?.updates?.[preview.id]
- if(result)return ['派单','巡检'].map((name,i)=>name+(result[i]==='OK'?'已核对':'待核实')).join(' · ')+'（Dot 回报）'
- return results[outcomes.get(preview.id)]||'待发送'
+ const state=outcomes.get(preview.id)
+ return state==='sent'?'已发送 · 到原会话查看结果':results[state]||'待发送'
 }
 function ruleRow({name,repo}){
  const p=previews?.[repo]
- const state=outcomes.get(p?.id)
  return `<article class="paper fleet-card"><div class="insight-meta"><label class="grow">${previews?'':`<input type="checkbox" data-rule="${escapeText(repo)}" ${ruleSelection.has(repo)&&ruleReady(repo)?'checked':''} ${preparing||!ruleReady(repo)?'disabled':''}>`}
  <b>${escapeText(name)}</b></label>${originalDot(repo)}</div>
  <small>${escapeText(repo)} · ${ruleStatus(repo)}</small>
- ${p?`<div class="insight-actions">${fleetButton('preview',previewRepo===repo?'收起正文':'预览正文',repo,'soft')}
- ${state?fleetButton('inspect','复查',repo,'',state==='busy'):''}</div>
+ ${p?`<div class="insight-actions">${fleetButton('preview',previewRepo===repo?'收起正文':'预览正文',repo,'soft')}</div>
  ${previewRepo===repo?`<pre>${escapeText(p.value)}</pre>`:''}`:''}</article>`
 }
 function rulesPage(){
@@ -180,7 +177,7 @@ function rulesPage(){
  const selected=available.filter(t=>ruleSelection.has(t.repo))
  const remaining=previews?targets.filter(t=>!outcomes.has(previews[t.repo].id)):[]
  return `<h2>更新现有的两条自动化</h2>
- <small>PR 新评论派单 · 每小时巡检。向所选 Dot 原会话发送更新请求，要求保留触发条件和启停状态。以 Dot 回读为准。</small>
+ <small>请所选 Dot 只替换 PR 新评论派单和每小时巡检的正文，保留其他设置。更新结果请在 Dot 原会话查看。</small>
  <div class="insight-meta">${previews?fleetButton('reset','重新选择','','',targets.some(t=>outcomes.get(previews[t.repo].id)==='busy')):fleetButton('all','全选可用账号','','',preparing)}
  ${previews?(remaining.length?fleetButton('publish','确认发送给 '+remaining.length+' 个 Dot','','primary'):'<small>已处理本批请求</small>'):fleetButton('prepare',preparing?'正在准备…':'生成预览 · '+selected.length,'','primary',preparing||!selected.length)}</div>
  ${previews&&targets.length<ruleSelection.size?'<p class="warning">部分账号未生成预览，已排除。请检查 gh 登录和网页连接。</p>':''}
