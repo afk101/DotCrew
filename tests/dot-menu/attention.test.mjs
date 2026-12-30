@@ -124,3 +124,28 @@ test("右键打开历史派单菜单，仅运行中可标记为已回执，过�
     view.live.updatingTickets=[job.url];
     assert.doesNotMatch(open(),/标记为已回执/);
 });
+
+test("收件箱按仓库筛选派单和网页待办，归档单独计数，账号移除后显示全部", () => {
+    const accounts=[{repo:"a",name:"甲"},{repo:"b",name:"乙"}];
+    const view=menu(accounts);
+    view.live.desktop={};
+    Object.assign(view,{icon:()=>"",escapeText:String,fleetGhost:()=>"",fleetButton:()=>"",
+        alertCard:row=>row.text,showHistory:false,inboxEntries:history=>{
+            assert.equal(history,true);
+            return [{link:{repo:"b"},text:"归档记录"}];
+        }});
+    const items=[{dot:accounts[0],text:"第一条"},{link:accounts[1],text:"第二条"},{link:{repo:"web"},text:"独立网页"}];
+    const panel=()=>view.attentionPanel(items);
+    assert.match(panel(),/aria-label="全部 3"/);
+    runInNewContext('inboxRepo="b"',view);
+    accounts.reverse();
+    assert.match(panel(),/aria-pressed="true" aria-label="乙 1"/);
+    assert.match(panel(),/第二条/);
+    assert.doesNotMatch(panel(),/第一条|独立网页/);
+    view.showHistory=true;
+    assert.match(panel(),/aria-label="全部 1"/);
+    assert.match(panel(),/归档记录/);
+    assert.doesNotMatch(panel(),/第二条/);
+    accounts.shift();
+    assert.match(panel(),/aria-pressed="true" aria-label="全部 1"/);
+});

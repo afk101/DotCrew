@@ -54,7 +54,7 @@ function renderEditor(){
     ${dispatchButton('copy','复制巡检原文','secondary','polling')}</div>
    <p id="copy-hint" role="status">完整配置包含两份原文，复制时自动填入当前 gh 账号和所选仓库。</p></div>`:''
  const hint=dot?'开启前请确认此 Dot 已监听该仓库。':'保存后可复制两份规则全文，再开启派单。'
- $('panel').innerHTML=`<div class="guide-nav">${dispatchButton('back','‹ 返回','guide-back')}
+ $('panel').innerHTML=`<div class="guide-nav">${dispatchButton('back',icon('back')+'返回','insight-action')}
    <h1>${dot?'派单设置':'添加派单账号'}</h1><small></small></div>
   <form class="guide editor" id="route-editor">
    ${savedMessage?'<p class="saved-feedback" role="status">'+icon('received')+escapeText(savedMessage)+'</p>':''}
@@ -90,7 +90,7 @@ function setSaving(busy){
  const save=document.querySelector('.editor button[type=submit]')
  if(!save)return
  save.textContent=busy?'正在保存…':editingRepo?'保存更改':'保存并配置 Dot'
- for(const el of document.querySelectorAll('.editor button,.guide-back,.editor input,.editor select')){
+ for(const el of document.querySelectorAll('.editor button,[data-dispatch=back],.editor input,.editor select')){
   if(el.id!=='participate'||editingRepo)el.disabled=busy
  }
 }

@@ -1,38 +1,36 @@
-.strategy-tabs,.strategy-tabs button,.strategy-help,.strategy-help button{display:flex;align-items:center}
-.strategy-tabs{position:relative;border-radius:9px;background:var(--line);padding:3px;margin-right:5px}
-.strategy-tabs button{position:relative;z-index:1;justify-content:center;gap:4px;flex:1;color:var(--sub);font-weight:520;white-space:nowrap;font-size:12px;padding:5px 8px}
-.strategy-tabs button svg,.strategy-help button svg{width:14px;height:14px}
-.strategy-tabs button[aria-pressed=true]{color:var(--ink);font-weight:590}
-.strategy-tabs button:hover{background:none}
-.strategy-tabs i{position:absolute;border-radius:7px;inset:3px auto 3px 3px;width:calc(50% - 3px);box-shadow:0 1px 3px #13172424;background:var(--paper)}
+.strategy-bar,.strategy-tabs,.icon-button{display:flex;align-items:center}
+.strategy-bar{justify-content:space-between;margin:0 2px;font-size:11.5px;font-weight:560;color:var(--sub)}
+.icon-button{position:relative;justify-content:center;flex:none;width:30px;height:30px;color:var(--sub)}
+.icon-button:hover,.icon-button:focus-visible{color:var(--blue)}
+.icon-button:after{content:attr(aria-label);position:absolute;bottom:calc(100% + 5px);left:0;z-index:5;white-space:nowrap;pointer-events:none;padding:5px 9px;border-radius:7px;background:#1b2232f7;box-shadow:0 2px 8px #0c122638;color:white;font-size:12px;font-weight:450;opacity:0;visibility:hidden}
+.icon-button:enabled:hover:after,.icon-button:focus-visible:after{visibility:visible;opacity:1}
+.icon-button:enabled:hover:not(:focus-visible):after{transition:opacity .125s ease .34s}
+.icon-button:active:after{display:none}
+.strategy-tabs{position:relative;isolation:isolate;border-radius:8px;background:#7182a51c;padding:2px}
+.strategy-tabs .icon-button{position:static;height:23px;border-radius:6px}
+.strategy-tabs .icon-button svg{width:15px;height:15px;stroke-width:1.95}
+.strategy-tabs .icon-button:after{left:auto;right:calc(100% + 3px);bottom:0;padding:5px 7px}
+.strategy-tabs button[aria-pressed=true]{color:var(--blue)}
+.strategy-tabs i{position:absolute;z-index:-1;border-radius:6px;inset:2px auto 2px 2px;width:calc(50% - 2px);box-shadow:0 1px 3px #16274625;background:var(--bright)}
 .strategy-tabs[data-manual=true] i{transform:translateX(100%)}
-.strategy-help{justify-content:space-between;height:20px;margin:0 17px 10px;font-size:12px;color:var(--sub)}
-.strategy-help button{gap:4px;color:var(--blue);font-weight:530;padding:5px 3px;white-space:nowrap}
-.strategy-help button:disabled{opacity:.55;color:var(--sub);cursor:auto}
-.multiple{grid-template-columns:136px minmax(0,1fr)}
-.multiple .account-tabs{padding:2px;max-height:410px;position:relative;overscroll-behavior:contain}
-.multiple .account{height:96px;gap:6px;justify-content:center;padding:7px 8px;user-select:none;-webkit-user-select:none}
-.multiple .account b{font-size:12px;gap:3px}
-.multiple .account small{font-size:11px;line-height:1.1}
-.multiple .account .counts{display:flex;align-items:center;gap:3px;white-space:nowrap;font-size:11px}
-.multiple .counts em{margin-left:auto}
-.multiple .rank{min-width:12px;text-align:center;color:var(--sub);font-size:11px;font-weight:550}
-.multiple .grip{width:15px;color:var(--sub);margin-left:auto;opacity:.75}
-.multiple .ticket{padding-left:20px}
-.multiple .meta{gap:4px}
-.multiple .ticket .subject{font-size:12.5px}
+#undo-order{height:23px;color:var(--blue)}
+.account-tabs .account b{width:100%;font-size:12px;gap:3px}
+.account-tabs .account small{font-size:11px;line-height:1.1}
+.account-tabs .account .counts{display:flex;align-items:center;gap:3px;white-space:nowrap;font-size:11px;line-height:16px}
+.account-tabs .counts em{margin-left:auto}
+.account-tabs .rank{min-width:12px;text-align:center;font-size:11px;font-weight:550}
+.account-tabs .grip{width:15px;color:var(--sub);opacity:.75}
 .ranked .account{cursor:grab;touch-action:none}
 .moving .account{cursor:grabbing}
-.account.held{position:relative;z-index:2;background:var(--lift,#fff);box-shadow:0 4px 14px #10264726,inset 0 0 0 1.5px var(--blue)}
+.account.held{position:relative;z-index:2;background:var(--bg);box-shadow:0 4px 14px #10264726,inset 0 0 0 1.5px var(--blue)}
 .account.held .rank,.account.held .grip{color:var(--blue);opacity:1}
 @media(prefers-color-scheme:dark){
- .strategy-tabs i{background:#555761}
- .account.held{--lift:#36383e}
+ .icon-button:after{color:#171b28;background:white}
 }
 @media(hover:hover) and (pointer:fine){
  .ranked .account:hover .grip{opacity:1;color:var(--blue)}
 }
 @media(prefers-reduced-motion:no-preference){
  .moving .account:not(.held){transition:transform .16s cubic-bezier(.2,.8,.25,1)}
- .strategy-tabs button:active,.strategy-help button:active:not(:disabled){transform:scale(.97)}
+ .icon-button:enabled:active{transform:scale(.97)}
 }

@@ -1,13 +1,14 @@
-.timeline{display:flex;flex-direction:column;min-width:0;height:411px;gap:7px}
-.timeline .recent{display:flex;flex-direction:column;width:100%;flex:1;min-height:0}
+.timeline{display:flex;flex-direction:column;min-width:0;height:var(--list-height);gap:7px}
+.timeline .recent{padding:0 11px;box-shadow:var(--shadow);border:none;border-radius:15px;display:flex;flex-direction:column;width:100%;flex:1;min-height:0}
 .timeline .list{height:auto;flex:1;min-height:0}
-.timeline .ticket{gap:2px;padding-block:0;padding-right:0}
-.ticket a.grow{display:block;min-width:0;padding:9px 0}
-.ticket-tools{display:flex;gap:2px;position:absolute;right:0;top:5px}
-.ticket .subject{margin-right:52px}
-.ticket:not(:has(.ticket-tools a)) .subject{margin-right:26px}
-.timeline .meta{font-size:10.7px;white-space:nowrap;gap:3px;overflow:hidden}
-.timeline .meta time{font:inherit;color:inherit}
+.timeline .ticket{gap:2px;padding:0 0 0 22px;border-radius:7px}
+.ticket a.grow{display:block;min-width:0;padding:8px 0}
+.ticket-tools{display:flex;gap:2px;position:absolute;right:0;top:4px}
+.ticket .subject{margin-right:26px;font-size:12.5px}
+.ticket:not(:hover,:focus-within) .ticket-tools a{opacity:0;pointer-events:none}
+.ticket:is(:hover,:focus-within):has(.ticket-tools a) .subject{margin-right:52px}
+.timeline .meta{font-size:11px;line-height:16px;margin-top:2px;white-space:nowrap;gap:6px;overflow:hidden}
+.timeline .meta time{font:inherit;color:inherit;margin-left:auto}
 .acknowledged{color:var(--sub)}
 .account [data-filter]{cursor:pointer}
 .account [data-filter]:hover{text-decoration:underline;text-underline-offset:3px}

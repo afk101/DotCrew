@@ -4,24 +4,42 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DotCrew</title>
 <style>
-:root{color-scheme:light dark;--ink:#191b21;--sub:#626775;--line:#11182818;--bg:#f5f6f9ed;--paper:#ffffffc9;--hover:#53688810;--blue:#0665d4;--violet:#8052d5;--teal:#008079;--green:#168051;--amber:#ac5a05}
+:root{
+ color-scheme:light dark;--ink:#131b31;--sub:#3c4761;--blue:#0055c9;--green:#066944;--violet:#8052d5;--teal:#008079;--amber:#995005;
+ --glass:#f6f9ffab;--paper:#ffffff94;--bg:#f6f8fc;--bright:#ffffffda;--rim:#ffffff73;
+ --line:#20345b21;--hair:#14264a10;--edge:#24365820;--hover:#193b730c;
+ --shadow:inset 0 0 0 1px var(--rim),0 1px 3px var(--hair),0 5px 16px #0c164708
+}
+@media(prefers-color-scheme:dark){
+ :root{
+  --ink:#fafbff;--sub:#d1d9ea;--blue:#95c9ff;--green:#71e7b7;--violet:#be9cff;--teal:#46d9c0;--amber:#ffb857;
+  --glass:#131a2ac2;--paper:#242a3b9e;--bg:#222736;--bright:#303747ed;--rim:#ffffff24;
+  --line:#f9faff24;--hair:#0307153b;--edge:#e5eeff1f;--hover:#ffffff10
+ }
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ :root{--glass:var(--bg);--paper:light-dark(#fff,#303747);--bright:var(--paper)}
+}
 *{box-sizing:border-box}
-body{margin:0;color:var(--ink);font:13px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;overflow:hidden;background:var(--bg)}
+body{margin:0;color:var(--ink);font:13px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;overflow:hidden;background:var(--glass)}
 button{font:inherit;cursor:pointer;color:inherit;border:none;background:none;padding:0;border-radius:8px;transition:background-color .12s ease-out}
 button:hover{background-color:var(--hover)}button:active{background-color:var(--line);transition:none}button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 button:disabled{opacity:.55;cursor:default}h1,h2,p{margin:0}h1{font-size:17px;letter-spacing:-.35px;font-weight:660}h2{font-size:13px;font-weight:600}small,time,.muted{font-size:12px;color:var(--sub)}
 svg{width:16px;height:16px;display:block;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}
-header{gap:5px;padding:13px 14px 13px 18px}header h1{flex:1}.tool{width:28px;height:28px;justify-content:center;color:var(--sub)}
-section{padding:0 14px 13px}
+header{gap:2px;padding:13px 12px 11px 17px}header h1{flex:1;font-size:18px;letter-spacing:-.55px;white-space:nowrap}.tool{width:28px;height:28px;justify-content:center;color:var(--sub)}
+section{padding:0 10px 0 11px;--list-height:474px}
 footer{border-top:1px solid var(--line);gap:8px;padding:10px 18px;color:var(--sub);font-size:12px}footer svg{width:14px;height:14px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 body{font-variant-numeric:tabular-nums}
-@media(prefers-color-scheme:dark){:root{--blue:#73baff;--violet:#be9cff;--teal:#46d9c0;--green:#5ada9d;--amber:#ffb857}}
 @media(hover:hover){.ticket:hover{background:var(--hover)}.ticket a:hover .subject{color:var(--blue)}}
 a{color:inherit;text-decoration:none}a:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 .ticket a:active{background:var(--line)}
-header h1{display:flex;align-items:center;gap:7px}
-header h1 svg{width:19px;height:19px;color:var(--blue)}
+header h1{display:flex;align-items:center;gap:8px}
+/* 圆头造型顶部留有头饰空间，按可见轮廓与标题对齐。 */
+header h1 img{width:auto;height:30px;transform:translateY(-3px)}
+header:has([data-fleet=start],[data-fleet=clients]+[data-fleet=clients]) h1{font-size:16px;gap:5px}
+header:has([data-fleet=start],[data-fleet=clients]+[data-fleet=clients]) .fleet-counts{font-size:11px;gap:5px}
+header .tool{flex:none;height:30px;width:30px}
 header small{font-size:11px}
 .account{display:flex;flex-direction:column;min-width:0;gap:6px;padding:12px 7px;color:var(--ink);text-align:left;border-radius:10px}
 .account b{display:flex;align-items:center;gap:4px;font-size:12.5px;font-weight:600;white-space:nowrap}
@@ -31,18 +49,20 @@ header small{font-size:11px}
 .counts em{font-style:normal;font-weight:500}
 .queue{color:var(--amber)}
 .meter{display:flex;width:100%;gap:3px}
-.meter i{height:5px;background:var(--line);flex:1;border-radius:2px}
+.meter i{height:4px;background:var(--line);flex:1;border-radius:2px}
 .meter i.busy{background:var(--tone)}
 .meter i.unknown{background:repeating-linear-gradient(120deg,var(--line) 0 2px,transparent 2px 4px)}
-.list-head{padding:8px 1px 7px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:4px}
-.list-head h2{white-space:nowrap;letter-spacing:.1px}
+.list-head{height:43px;flex:none;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:4px}
+.list-head h2{display:flex;align-items:center;gap:7px;font-size:13.5px;white-space:nowrap}
+.list-head small{background:var(--hover);border-radius:6px;min-width:20px;padding:1px 5px;font-size:11px;text-align:center}
+.list-head select{field-sizing:content;min-width:81px;font-size:11.5px}
 select{appearance:none;cursor:pointer;font:inherit;font-size:12px;color:var(--sub);background:none;border:none;outline-offset:-1px;padding:4px 19px 4px 7px;border-radius:6px}
 select:hover{background-color:var(--hover)}
 .picker{position:relative}.picker svg{position:absolute;right:4px;top:6px;width:12px;height:12px;pointer-events:none}
 .list{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .paper{background:var(--paper);border-radius:14px;border:1px solid var(--line);overflow:hidden}
-.ticket{display:flex;align-items:center;gap:6px;padding:11px 3px 11px 22px;min-height:61px;position:relative}
-.subject{font-size:13px;line-height:19px;font-weight:510}
+.ticket{display:flex;align-items:center;gap:6px;padding:11px 3px 11px 22px;min-height:54px;position:relative}
+.subject{font-size:13px;line-height:18px;font-weight:550}
 .meta{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--sub);margin-top:3px}
 .meta i{width:2.5px;height:2.5px;border-radius:50%;background:currentColor;opacity:.6}
 .meta svg{height:12px;width:12px}
@@ -50,24 +70,28 @@ select:hover{background-color:var(--hover)}
 .running{color:var(--blue)}.waiting{color:var(--violet)}.overdue,.queued{color:var(--amber)}.received{color:var(--green)}.unknown{color:var(--sub)}
 .link{width:13px;height:13px;color:var(--sub);opacity:.74}
 .message{padding:20px 12px;font-size:12px;color:var(--sub);text-align:center}
-section{display:grid;grid-template-columns:102px minmax(0,1fr);gap:10px}
-.account-tabs{display:flex;flex-direction:column;align-self:start;gap:5px}
-.account[aria-selected=true]{background:color-mix(in srgb,var(--tone) 13%,transparent)}
+section{display:grid;grid-template-columns:134px minmax(0,1fr);gap:10px}
+.account-tabs{display:flex;flex-direction:column;align-self:start;gap:10px;padding:2px;position:relative;overscroll-behavior:contain}
+.account-tabs .account{height:90px;justify-content:center;padding:9px 8px;gap:7px;border-radius:13px;background:var(--paper);box-shadow:var(--shadow);user-select:none;-webkit-user-select:none}
+.account-tabs .account[aria-selected=true]{background:color-mix(in srgb,var(--tone) 13%,var(--paper));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 68%,var(--rim)),0 2px 8px #29449f12}
+.account b img{width:17px;height:auto;margin-top:-3px}
+.account b .rank{order:2;margin-left:auto}
+.account b .grip{order:3}
+.account-tabs .account:hover:not([aria-selected=true]){background:color-mix(in srgb,var(--tone) 4%,var(--paper))}
 .account:hover{background-color:var(--hover)}
 .counts{display:block;line-height:1.8}
 .counts em{display:block}
 .paper{padding:0 10px 5px}
-.ticket:before{content:"";position:absolute;left:8px;top:0;bottom:0;width:1px;background:var(--line)}
-.ticket:first-child:before{top:21px}.ticket:last-child:before{bottom:calc(100% - 21px)}
-.ticket>svg:first-child{position:absolute;top:13px;left:1px;width:15px;height:15px;background:var(--bg);border-radius:50%}
+.ticket:not(:last-child):before{content:"";position:absolute;left:8px;top:28px;bottom:-7px;width:1px;background:var(--edge)}
+.ticket>svg:first-child{position:absolute;top:10px;left:0;width:17px;height:17px;stroke-width:1.9}
 footer{font-size:11.5px}
 header,footer,.tool{display:flex;align-items:center}
 .grow{flex:1;min-width:0}.truncate{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .counts{font-size:11.5px;color:var(--sub)}
-.account-tabs{max-height:415px;overflow:auto;scrollbar-width:thin}
+.account-tabs{overflow:auto;scrollbar-width:none}
 .account{flex:none}.paper{align-self:start}.list{height:366px}
 .exited{color:#c73533}.warning{color:var(--amber)}
-@media(prefers-color-scheme:dark){:root{--ink:#f6f6f8;--sub:#b5b8c1;--line:#e4e7ff22;--bg:#22242cf0;--paper:#898b981e;--hover:#ffffff10}.exited{color:#ff8178}}
+@media(prefers-color-scheme:dark){.exited{color:#ff8178}}
 </style>
 <link rel="stylesheet" href="guide.css">
 <link rel="stylesheet" href="preferences.css">
@@ -93,6 +117,7 @@ const $=id=>document.getElementById(id)
 const icons={layers:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',cube:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10',triangle:'M12 3 2 20h20zM7 12h10l-5 8z',power:'M12 3v9M7 6a8.5 8.5 0 1 0 10 0',refresh:'M20 11a8.5 8.5 0 1 0-2 7M20 4v7h-7',up:'M5 19 19 5M6 5h13v13',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5M12 7v.3'}
 const icon=(name,cls='')=>'<svg class="'+cls+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'"/></svg>'
 Object.assign(icons,{
+ external:'M14 3h7v7m0-7L10 14M10 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-5',
  folder:'M2 7V5a2 2 0 0 1 2-2h5l3 4h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2ZM2 10h20',
  plus:'M12 3v18M3 12h18',person:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-1a8 5 0 0 1 16 0v1',
  settings:'M9.7 3h4.6l.6 2.3 2 .9 2.2-1.1 2.3 4-1.8 1.6v2.6l1.8 1.6-2.3 4-2.2-1.1-2 .9-.6 2.3H9.7l-.6-2.3-2-.9-2.2 1.1-2.3-4 1.8-1.6v-2.6L2.6 9.1l2.3-4 2.2 1.1 2-.9zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
@@ -108,6 +133,7 @@ Object.assign(icons,{
  tick:'M4 12l5 5L20 6',double:'M1 12l5 5L17 6M11 16l2 2 10-11',
  stop:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M9 9h6v6H9z',
  bell:'M5 16h14l-1.5-3V9a5.5 5.5 0 0 0-11 0v4L5 16zM10 20q2 2 4 0M12 2v1',
+ archive:'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
  acknowledged:'M4 12l5 5L20 6',
  chain:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 1 0 7 7l2-2',
  wifi:'M2 8.2a16 16 0 0 1 20 0M5.5 12a11 11 0 0 1 13 0M9 15.7a5 5 0 0 1 6 0M12 19h.01',
@@ -123,6 +149,7 @@ Object.assign(icons,{
 })
 const send=(type,value='')=>window.webkit?.messageHandlers?.menu.postMessage({type,value})
 const escapeText=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const iconButton=(symbol,label,attrs)=>`<button class="icon-button" aria-label="${label}" ${attrs}>${icon(symbol)}</button>`
 const tool=(action,key,label)=>'<button class="tool" data-act="'+action+'" title="'+label+'" aria-label="'+label+'">'+icon(key)+'</button>'
 const labels={acknowledged:'已确认',waiting:'待接单',queued:'排队中',running:'运行中',exited:'已完成未回执',received:'已回执'}
 const tones=['blue','violet','teal','amber']
@@ -141,7 +168,7 @@ function account(i,position){
  const waiting=known&&waitingCount(dot)
  const overdue=dot.overdue?.length
  const marker=paused?' · 已暂停新单':dot.error?' · 过期':dot.pending?' · 待核实':''
- return `<button role="tab" class="account" data-dot="${i}" aria-selected="${!attentionOpen&&selected===i}"
+ return `<button role="tab" class="account" data-dot="${i}" aria-selected="${selected===i}"
   title="${escapeText(dot.repo+marker)}${ranked?' · 拖动或按 ↑ ↓ 调整顺序':''}" style="--tone:var(--${tones[i%tones.length]})">
   <b>${ranked?'<span class="rank">'+(position+1)+'</span>':''}${live.desktop?fleetGhost(i):icon(symbols[i%symbols.length])}<span class="truncate">${escapeText(dot.name)}</span>${ranked?icon('grip','grip'):''}</b>
   <span class="counts"><span data-filter="running" title="查看全部运行中的派单">运行 <strong>${count(dot.running)}</strong> / ${dot.capacity??'—'}</span>
@@ -157,7 +184,9 @@ function ticket(job,status){
  const title=escapeText(job.title)
  const label=labels[status]??'—'
  const hint=status==='acknowledged'?'提醒已确认，派单仍有效':status==='waiting'?'预计有空位，等待启动':status==='queued'?'预计暂无空位，按派单时间排队':''
- const timestamp=dateFormat.format(new Date(job.created))
+ const created=new Date(job.created)
+ const timestamp=dateFormat.format(created)
+ const time=created.toDateString()===new Date().toDateString()?timestamp.split(' ').at(-1):timestamp
  const tag='<span class="tag '+status+'">'+label+'</span>'
  const stopping=job.stopURL&&['waiting','queued','running'].includes(job.status)
  const duration=job.status==='running'&&job.startedAt?elapsed(job.startedAt):''
@@ -165,7 +194,7 @@ function ticket(job,status){
  return `<div class="ticket" data-ticket="${escapeText(job.url)}">
   ${icon(status,status)}<a class="grow" href="${escapeText(job.url)}" title="${title} · ${hint?hint+' · ':''}打开 GitHub 原派单">
    <div class="subject truncate">${title}</div>
-   <div class="meta">${tag}<i></i>${detail}<i></i><time title="${timestamp}">${timestamp}</time></div>
+   <div class="meta">${tag}<i></i>${detail}<time title="${timestamp}">${time}</time></div>
   </a><div class="ticket-tools">${sessionLink(job)}${ticketMore}</div></div>`
 }
 
@@ -213,6 +242,10 @@ const commentID=row=>row.dataset.ticket.split('#issuecomment-').at(-1)
 function rememberPosition(){
  const dot=live.accounts[selected]
  if(guidePage||detailPage||!dot)return
+ if(!attentionOpen&&live.display.position?.attentionTop!=null&&fleetPage){
+  delete live.display.position.attentionTop
+  return send('position',live.display.position)
+ }
  if(attentionOpen){
   const position=live.display.position?.repo===dot.repo?live.display.position:{repo:dot.repo,filter,top:0,offset:0,alertsTop:0}
   position.attentionTop=document.querySelector('.attention-list')?.scrollTop??0
@@ -231,10 +264,6 @@ function rememberPosition(){
 }
 
 function restorePosition(position){
- if(attentionOpen){
-  document.querySelector('.attention-list').scrollTop=position.attentionTop??0
-  return
- }
  const list=document.querySelector('.list')
  const row=position.anchor&&[...list.children].find(el=>el.dataset.ticket&&commentID(el)===position.anchor)
  list.scrollTop=row?row.offsetTop-list.offsetTop+position.offset:position.top
@@ -248,6 +277,12 @@ function render(reset=false){
  if(document.activeElement?.matches?.('[data-reply],[data-home-field]'))return
  if(live.desktop&&fleetPage)return renderFleet()
  const alerts=attentionItems()
+ if(attentionOpen){
+  $('panel').innerHTML=attentionPanel(alerts)
+  document.querySelector('.attention-list').scrollTop=reset?0:live.display?.position?.attentionTop??0
+  document.querySelector('.mail-filters [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})
+  return send('resize',Math.ceil($('panel').getBoundingClientRect().height))
+ }
  const opened=!reset&&document.querySelector('.ticket-menu')?.dataset.ticket
  const left=document.querySelector('.account-tabs')?.scrollTop||0
  const position=live.display?.position
@@ -259,21 +294,24 @@ function render(reset=false){
  const paused=live.browser?.targets.length&&live.browser.targets.every(d=>d.enabled===false)
  const hint=dot?.error?'读取失败，请检查网络':paused?'所有账号已暂停新单':dot?.pending?dot.pending+' 单待核实':
     dot?.items.some(item=>item.status==='unknown')?'— 表示状态未核实':''
- const acknowledged=!attentionOpen&&dot?.acknowledged?.length
+ const acknowledged=dot?.acknowledged?.length
  const shortcut=acknowledged?`<button class="ticket-action" data-ticket-act="acknowledged" title="查看已确认提醒的派单">已确认 ${acknowledged}</button>`:''
- const content=unconfigured?firstAccount():dot?`<section class="${multiple?'multiple':''}"><aside class="account-rail">${attentionTab(alerts.length)}
+ const content=unconfigured?firstAccount():dot?`<section><aside class="account-rail">${attentionTab(alerts.length)}
+  ${multiple?strategyTabs():''}
   <div class="account-tabs ${multiple&&manualMode()?'ranked':''}" role="tablist" aria-label="Dot 账号">${sidebarOrder().map(account).join('')}</div></aside>
-  <div class="timeline" role="tabpanel">${attentionOpen?attentionPanel(alerts):timeline(dot)}</div></section>`:
+  <div class="timeline" role="tabpanel">${timeline(dot)}</div></section>`:
   '<div class="message">'+(live.loading?'正在读取 GitHub…':'读取失败，请检查账号配置、网络和 gh 登录状态')+'</div>'
  const fleet=live.desktop&&!unconfigured
- $('panel').innerHTML=`<header><h1>${icon('layers')}DotCrew</h1>${fleet?fleetHeader():(multiple?strategyTabs():'')+'<small>'+(live.clients??'—')+' 个客户端</small>'}${actions}</header>
+ const status=(multiple&&strategyError)||hint
+ $('panel').innerHTML=`<header><h1>${ghostImage(logoGhost.color,logoGhost.form)}DotCrew</h1>${fleet?fleetHeader():'<small>'+(live.clients??'—')+' 个客户端</small>'}${actions}</header>
   ${fleet&&live.browser.launcherPaused?'<small class="fleet-line">Chrome 自动唤起仍暂停，手动补开只对本次生效。</small>':''}
-  ${fleet&&!attentionOpen&&dot?`<div class="fleet-line">${multiple?strategyTabs():''}${originalDot(dot.repo)}</div>`:''}
-  ${multiple&&(!fleet||!attentionOpen)?strategyHelp():''}
   ${content}<footer class="queue-footer">
-  ${live.desktop?fleetButton('settings',icon('settings')+'设置'):''}
-  ${fleet?insightAction('sessions','按会话查看','thread'):''}${shortcut}
-  <span class="grow truncate ${dot?.error?'warning':''}" title="${hint}">${attentionOpen?'':hint}</span><span class="updated">${time}</span></footer>`
+  ${live.desktop?iconButton('settings','设置','data-fleet="settings"'):''}
+  ${fleet?iconButton('thread','按会话查看','data-insight="sessions"'):''}
+  ${fleet&&dot?originalDot(dot.repo,true):''}
+  ${fleet?iconButton('chart','派单统计','data-insight="stats"'):''}${shortcut}
+  <span id="sort-hint" role="status" class="grow truncate ${dot?.error||strategyError?'warning':''}" title="${escapeText(status)}">${escapeText(status)}</span>
+  <span class="updated">${time}</span></footer>`
  document.querySelector('[data-act=refresh]').disabled=live.loading
  if(dot&&!unconfigured){
   if(!reset&&position?.repo===dot.repo&&position.filter===filter)restorePosition(position)
@@ -319,6 +357,15 @@ document.addEventListener('keydown',e=>{
  if(e.defaultPrevented||document.querySelector('dialog[open]'))return
  if(e.target.matches('select,textarea,input')||live.desktop&&fleetPage)return
  if(detailPage)return
+ if(attentionOpen&&!guidePage){
+  if(e.key==='Escape')return toggleInbox()
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+   e.preventDefault()
+   const repos=['',...live.accounts.map(dot=>dot.repo)]
+   filterInbox(repos[(repos.indexOf(inboxRepo)+(e.key==='ArrowLeft'?-1:1)+repos.length)%repos.length])
+  }
+  return
+ }
  if(e.key==='Escape')send('close')
  if(guidePage)return
  if(!live.accounts.length)return

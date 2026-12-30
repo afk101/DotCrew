@@ -24,18 +24,15 @@ function sidebarOrder(){
 }
 
 function strategyTabs(){
- const option=(mode,symbol,label)=>`<button data-mode="${mode}" aria-pressed="${currentStrategy().strategy===mode}"
-  ${savingStrategy?'disabled':''}>${icon(symbol)}${label}</button>`
- return `<div class="strategy-tabs" role="group" aria-label="派单策略" data-manual="${manualMode()}"><i></i>
-   ${option('roundRobin','rotate','轮流派单')}${option('manual','order','手动排序')}</div>`
-}
-
-function strategyHelp(){
- const manual=manualMode()
- const hint=manual?'向上拖动优先派单，满员或暂停时顺延。':'优先在有空位的账号间轮流，全满后轮流排队。'
- const available=undoOrder&&undoOrder.length===live.accounts.length&&live.accounts.every(d=>undoOrder.includes(d.repo))
- return `<div class="strategy-help"><span id="sort-hint" role="status" class="truncate ${strategyError?'warning':''}">${escapeText(strategyError||hint)}</span>
-  ${manual?`<button id="undo-order" ${available&&!savingStrategy?'':'disabled'}>${icon('undo')}撤销</button>`:''}</div>`
+ const order=undoOrder
+ const undo=manualMode()&&order?.length===live.accounts.length&&live.accounts.every(d=>order.includes(d.repo))
+ const disabled=savingStrategy?'disabled':''
+ const option=(mode,symbol,label)=>iconButton(symbol,label,`data-mode="${mode}" aria-pressed="${currentStrategy().strategy===mode}" ${disabled}`)
+ return `<div class="strategy-bar">
+  ${undo?iconButton('undo','撤销排序','id="undo-order" '+disabled):'<span>派单账号</span>'}
+  <div class="strategy-tabs" role="group" aria-label="派单策略" data-manual="${manualMode()}"><i></i>
+   ${option('roundRobin','rotate','轮流派单')}${option('manual','order','手动排序')}</div>
+ </div>`
 }
 
 // 同一时刻只发起一次本地保存。读回成功前用新顺序预览，失败时恢复磁盘配置。

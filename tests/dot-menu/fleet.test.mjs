@@ -67,3 +67,29 @@ test("只统计开启派单且正式关联的网页，客户端全开时仍能�
     targets.forEach(t=>{t.enabled=false;});
     assert.doesNotMatch(view.fleetHeader(),/网页检查|data-fleet="start"/);
 });
+
+test("设置摘要按启用、可更新和菜单显示分别计数，未核实数据不显示为零单", () => {
+    const targets=[{repo:"one"},{repo:"two",enabled:false}];
+    const live={accounts:targets.map(t=>({...t,items:[]})),display:{limit:3},
+        browser:{targets,links:[],reports:{}},desktop:{settings:{serial:true},running:["main"]}};
+    const view={live,document:{addEventListener(){}},window:{},profileOf:()=>({installed:true})};
+    for(const file of ["tickets.js","attention.js","fleet.js"]){
+        runInNewContext(readFileSync(new URL("../../scripts/dot-menu/"+file,import.meta.url),"utf8"),view);
+    }
+    const summary=view.settingsSummary();
+    assert.equal(summary.accounts,"1 个账号参与派单");
+    assert.equal(summary.display,"显示 2 个账号");
+    assert.equal(summary.clients,"1 个运行中");
+    assert.equal(summary.energy,"逐个启动");
+    assert.equal(summary.rules,"0 个账号可更新");
+    assert.equal(summary.stats,"今天 0 单");
+    live.browser.links=[targets[0]];
+    live.browser.reports.one={kind:"ready",room:"example",questions:1,approvals:0};
+    live.display.limit=1;
+    live.accounts[0].pending=1;
+    const changed=view.settingsSummary();
+    assert.equal(changed.stats,"数据待核实");
+    assert.equal(changed.rules,"1 个账号可更新");
+    assert.equal(changed.inbox,"1 项待处理");
+    assert.equal(changed.display,"显示 1 个账号");
+});

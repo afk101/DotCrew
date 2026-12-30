@@ -1,5 +1,6 @@
 // 跨账号视图只用本次快照。检查派单时才向原会话发起只读查询。
 let attentionOpen=false,detailPage='',diagnosis=null,expandedSession,groupTop=0,todayOnly=false
+let inboxRepo='',inboxParent=''
 const inspectable=()=>live.accounts.flatMap(dot=>allTickets(dot).filter(job=>job.task).map(job=>({job,dot})))
 const byTicket=url=>inspectable().find(entry=>entry.job.url===url)
 const insightAction=(action,text,symbol,url='',style='')=>`<button class="insight-action ${style}" data-insight="${action}" data-url="${escapeText(url)}">${icon(symbol)}${text}</button>`
@@ -54,13 +55,18 @@ function accountAlerts(dot){
 }
 
 function attentionTab(count){
- return `<button class="attention-tab ${count?'':'quiet'}" data-insight="attention" aria-pressed="${attentionOpen}">${icon('bell')}${count?'需要关注<b>'+count+'</b>':'收件箱'}</button>`
+ return `<button class="attention-tab ${count?'':'quiet'}" data-insight="attention">${icon('bell')}${count?'需要关注<b>'+count+'</b>':'收件箱'}</button>`
 }
 
 function longRunAction(dot,job){
  if(dot.error||!dot.longRuns?.includes(job.url))return ''
  const muted=dot.mutedRuns?.includes(job.url)
  return insightAction('long',muted?'恢复提醒':'我知道了',muted?'undo':'tick',job.url)
+}
+
+function mailOwner(repo,name){
+ const index=live.accounts.findIndex(dot=>dot.repo===repo)
+ return `<span class="mail-who">${fleetGhost(index)}<span class="truncate">${escapeText(name)}</span></span>`
 }
 
 function webCard({link,report,label}){
@@ -80,9 +86,9 @@ function alertCard(entry){
  const time=kind==='slow'?elapsed(job.startedAt):kind==='exited'&&job.exitedAt?elapsed(job.exitedAt)+'前':dateFormat.format(new Date(job.created))
  const extra=kind==='slow'?longRunAction(dot,job):kind==='overdue'?insightAction('overdue','查看派单','right',job.url):sessionLink(job,live.desktop?'原 Codex':'原会话')
  return `<article class="attention-card">
-  <div class="insight-meta"><b class="${kind==='exited'?'exited':'warning'}">${icon(kind==='slow'?'clock':kind)}${label}</b><small>${time}</small></div>
+  <div class="insight-meta"><b class="${kind==='exited'?'exited':'warning'}">${icon(kind==='slow'?'clock':kind)}${label}</b>${mailOwner(dot.repo,dot.name)}<small>${time}</small></div>
   <h2><a href="${escapeText(job.url)}" title="${escapeText(job.title)}">${escapeText(job.title)}</a></h2>
-  <small>${escapeText(dot.name)} · PR #${job.pr}${job.stopURL?' · 已请求停止':''}</small>
+  <small>PR #${job.pr}${job.stopURL?' · 已请求停止':''}</small>
   <div class="insight-actions">${job.session?insightAction('diagnose',kind==='exited'?'检查回执':'检查状态','search',job.url,'soft'):''}${extra}${live.desktop?originalDot(dot.repo):''}</div>
  </article>`
 }
@@ -91,11 +97,64 @@ function incomplete(){
  return live.accounts.some(dot=>dot.error||dot.pending)?'<p class="partial warning">部分账号数据不全，请刷新后核对。</p>':''
 }
 
+const entryRepo=row=>row.dot?.repo??row.link.repo
+
+function inboxFilters(rows){
+ const counts=new Map()
+ for(const row of rows){
+  const repo=entryRepo(row)
+  counts.set(repo,(counts.get(repo)??0)+1)
+ }
+ const tab=(repo,name,count,ghost='')=>`<button data-inbox-repo="${escapeText(repo)}" aria-pressed="${repo===inboxRepo}" aria-label="${escapeText(name)} ${count}">
+  ${ghost}<span class="truncate">${escapeText(name)}</span><span>${count}</span></button>`
+ return `<div class="mail-filters" role="group" aria-label="筛选账号">
+  ${tab('','全部',rows.length)}${live.accounts.map(({repo,name},i)=>tab(repo,name,counts.get(repo)??0,fleetGhost(i))).join('')}
+ </div>`
+}
+
+function emptyInbox(account){
+ const ghosts=account?fleetGhost(live.accounts.indexOf(account)):live.accounts.slice(0,2).map((_,i)=>fleetGhost(i)).join('')
+ return `<div class="empty-inbox">
+ <div class="art" aria-hidden="true"><i></i>${ghosts}
+ <svg viewBox="0 0 120 72"><path d="M6 21Q6 15 12 15H108Q114 15 114 21V54Q114 65 103 65H17Q6 65 6 54Z" fill="var(--bg)"/>
+ <path d="M6 20 50 46Q60 52 70 46L114 20M7 60 40 40M113 60 80 40"/></svg>
+ <b>${icon(showHistory?'archive':'tick')}</b></div>
+ <h2>${showHistory?'暂无归档':account?escapeText(account.name)+' 暂无待办':'暂无待办'}</h2>
+ <p>${showHistory?'归档的调度提醒会显示在这里':'新的审批、提问和派单提醒会显示在这里'}</p>
+ </div>`
+}
+
 function attentionPanel(alerts){
- return `<div class="paper recent">
- <div class="list-head"><h2>全部账号 · ${alerts.length} 项</h2>${live.desktop?historyToggle():''}</div>
+ const rows=live.desktop&&showHistory?inboxEntries(true):alerts
+ const account=live.accounts.find(dot=>dot.repo===inboxRepo)
+ if(!account)inboxRepo=''
+ const list=account?rows.filter(row=>entryRepo(row)===inboxRepo):rows
+ return `<div class="guide-nav mail-nav">${insightAction('attention','返回','back')}
+ <h1>${showHistory?'已归档':'收件箱'}</h1>${live.desktop?fleetButton('history',showHistory?'待办':icon('archive')+'已归档'):'<small></small>'}</div>
+ ${inboxFilters(rows)}
  <div class="attention-list">${incomplete()}${live.browser?.error?'<p class="partial warning">'+escapeText(live.browser.error)+'</p>':''}
- ${(live.desktop&&showHistory?inboxEntries(true):alerts).map(alertCard).join('')||'<div class="message">暂无事项</div>'}</div></div>`
+ ${list.map(alertCard).join('')||emptyInbox(account)}</div>`
+}
+
+function toggleInbox(){
+ if(attentionOpen){
+  fleetPage=inboxParent
+ }else{
+  inboxParent=fleetPage
+  fleetPage=''
+ }
+ attentionOpen=!attentionOpen
+ showHistory=false
+ inboxRepo=''
+ render()
+ rememberPosition()
+}
+
+function filterInbox(repo){
+ inboxRepo=repo
+ render(true)
+ rememberPosition()
+ document.querySelector('.mail-filters [aria-pressed=true]')?.focus({preventScroll:true})
 }
 
 function openDiagnosis(url){
@@ -252,16 +311,12 @@ function backFromDetail(){
  render()
 }
 document.addEventListener('click',event=>{
+ const tab=event.target.closest('[data-inbox-repo]')
+ if(tab)return filterInbox(tab.dataset.inboxRepo)
  const button=event.target.closest('[data-insight]')
  if(!button)return
  const {insight:action,url}=button.dataset
- if(action==='attention'){
-  attentionOpen=!attentionOpen
-  if(live.desktop)showHistory=false
-  render()
-  rememberPosition()
-  return
- }
+ if(action==='attention')return toggleInbox()
  if(action==='diagnose'){
   if(detailPage==='sessions')groupTop=document.querySelector('.insight-page').scrollTop
   return openDiagnosis(url)

@@ -11,15 +11,18 @@ const results={busy:'正在处理…',sent:'已发送 · 等待 Dot 处理',done
 const linkFor=repo=>live.browser.links?.find(l=>l.repo===repo)
 function fleetGhost(i){
  if(i<0||!live.ghostSVG)return icon('layers')
+ return ghostImage(ghostConfig.colors[i%ghostConfig.colors.length],ghostForm(i))
+}
+function ghostImage(color,form){
  const {width,height,scale}=ghostConfig
  const canvas=document.createElement('canvas')
  canvas.width=width*scale
  canvas.height=height*scale
  const c=canvas.getContext('2d')
  c.scale(scale,scale)
- c.fillStyle=ghostConfig.colors[i%ghostConfig.colors.length]
+ c.fillStyle=color
  c.fill(ghostConfig.body)
- drawHeadwear(c,ghostForm(i),ghostConfig.light)
+ drawHeadwear(c,form,ghostConfig.light)
  c.fillStyle='white'
  drawFace(c,.5,false)
  return `<img width="16" height="19" src="${canvas.toDataURL()}" alt="">`
@@ -34,28 +37,59 @@ function fleetAlert(dot){
  return webPending(report)
 }
 const fleetButton=(action,text,key='',style='',disabled=false)=>`<button class="insight-action ${style}" data-fleet="${action}" data-id="${escapeText(key)}" ${disabled?'disabled':''}>${text}</button>`
-function originalDot(repo){
+function originalDot(repo,compact=false){
  const link=linkFor(repo)
- if(link&&profileOf(link)?.installed===false)return guideButton('accounts','修复连接','insight-action',repo)
- return link&&profileOf(link)?guideButton('show','Dot 原会话'+icon('up'),'insight-action soft',repo):guideButton('accounts','关联 Chrome','insight-action',repo)
+ const profile=link&&profileOf(link)
+ const connected=profile&&profile.installed!==false
+ const action=connected?'show':'accounts'
+ const label=connected?'Dot 原会话':profile?'修复连接':'关联 Chrome'
+ if(compact)return iconButton(connected?'external':'chain',connected?'打开 Dot 原会话':label,
+  `data-guide="${action}" data-key="${escapeText(repo)}"`)
+ return guideButton(action,connected?label+icon('up'):label,connected?'insight-action soft':'insight-action',repo)
+}
+
+function settingsSummary(){
+ const {targets}=live.browser
+ const {settings,running,uncertain}=live.desktop
+ const options=[settings.serial&&'逐个启动',settings.hidden&&'隐藏辅助客户端',settings.stagger&&'错开检查'].filter(Boolean)
+ const active=targets.filter(t=>t.enabled!==false).length
+ const ready=targets.filter(t=>ruleReady(t.repo)).length
+ const pending=attentionItems().length
+ const partial=live.accounts.some(dot=>dot.error||dot.pending)||live.accounts.length!==targets.length
+ const today=statistics(live.accounts,1,new Date()).totals[0]
+ return {
+  accounts:targets.length?active+' 个账号参与派单':'添加派单账号',
+  display:'显示 '+Math.min(live.display.limit,live.accounts.length)+' 个账号',
+  clients:uncertain?'待检查':running.length+' 个运行中',
+  energy:options.join(' · ')||'默认',
+  rules:ready+' 个账号可更新',
+  inbox:pending?pending+' 项待处理':'暂无待办',
+  stats:partial?'数据待核实':'今天 '+today+' 单'
+ }
 }
 
 function settingsPage(){
- const row=(action,symbol,label,index,type='fleet')=>{
-  const glyph=symbol==='account'?accountIcon:icon(symbol)
-  return `<button class="guide-row" data-${type}="${action}">${guideBadge(index,glyph)}<strong class="grow">${label}</strong>${icon('right','muted')}</button>`
- }
- return `<div class="paper settings-list">
-  ${row('dispatch','account','账号设置',0,'guide')}
-  ${row('display','ring','菜单栏显示',1,'guide')}
-  ${row('clients','window','客户端',2)}
-  ${row('energy','toggles','运行设置',3)}
-  ${row('rules','layers','更新规则',0)}
+ const summary=settingsSummary()
+ const ghosts=live.accounts.slice(0,2).map((_,i)=>fleetGhost(i)).join('')
+ const row=(type,action,symbol,label,detail)=>`<button class="guide-row" data-${type}="${action}">
+  <span class="guide-badge">${icon(symbol)}</span>
+  <strong class="grow">${label}</strong><small>${detail}</small>${icon('right','muted')}</button>`
+ return `<button class="account-summary" data-guide="dispatch">
+  <span class="account-art" aria-hidden="true">${ghosts||accountIcon}<i></i></span>
+  <strong>账号设置</strong><small>${summary.accounts}</small>${icon('right','muted')}
+ </button>
+ <h2>通用</h2>
+ <div class="settings-list">
+  ${row('guide','display','ring','菜单栏显示',summary.display)}
+  ${row('fleet','clients','window','客户端',summary.clients)}
+  ${row('fleet','energy','toggles','运行设置',summary.energy)}
+  ${row('fleet','rules','layers','更新规则',summary.rules)}
  </div>
- <div class="paper settings-list">
-  ${row('inbox','bell','收件箱',3)}
-  ${row('stats','chart','派单统计',2,'insight')}
-  ${row('logs','list','今日日志',1,'act')}
+ <h2>活动记录</h2>
+ <div class="settings-list activity">
+  ${row('fleet','inbox','bell','收件箱',summary.inbox)}
+  ${row('insight','stats','chart','派单统计',summary.stats)}
+  ${row('act','logs','list','今日日志','查看记录')}
  </div>`
 }
 function webHealth(link){
@@ -91,7 +125,7 @@ function fleetHeader(){
  const label=checking?'检查中…':d.starting.length?'启动中…':recover?'一键补开':start?'补开 '+missing+' 个':
   ready<web.length?'修复连接':d.uncertain&&names.size?'检查客户端':incomplete?'绑定客户端':''
  const count=names.size?`客户端 ${running}/${names.size}`:incomplete?'客户端待绑定':'客户端 0/0'
- const summary=web.length?`<span class="fleet-counts">${count}<span>网页检查 ${ready}/${web.length}</span></span>`:count
+ const summary=web.length?`<span class="fleet-counts${!label&&web.length===targets.length?' ready':''}">${count}<span>网页检查 ${ready}/${web.length}</span></span>`:count
  const status=fleetPage==='clients'?`<small>${summary}</small>`:fleetButton('clients',(web.length?'':icon('window'))+summary,'','subtle')
  if(!label||fleetPage==='clients'&&!start&&!recover&&!d.starting.length)return status
  const launch=start||recover
@@ -129,9 +163,6 @@ function inboxEntries(history=false){
  }
  return entries
 }
-function historyToggle(){
- return fleetButton('history',showHistory?'回到待办':'已归档')
-}
 function inboxControls({key,item,state,report,link}){
  if(!item||report.kind!=='ready'||!report.room||!profileOf(link)?.installed||showHistory)return ''
  if(['busy','done','sent','unknown','dialog'].includes(state))return ''
@@ -147,11 +178,11 @@ function inboxCard(entry){
  const {key,title,text,state,link,report,item}=entry
  const time=report?new Date(report.checked).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):''
  const status=results[state]||(!item?'':report.kind!=='ready'?'上次检查结果':'')
- return `<article class="attention-card inbox-card"><div class="insight-meta"><b class="truncate">${fleetGhost(live.accounts.findIndex(d=>d.repo===link.repo))}${escapeText(linkedName(link))}</b><small class="grow">${escapeText(title)}</small><small>${time}</small></div>
+ return `<article class="attention-card inbox-card"><div class="insight-meta"><b class="${item?.kind==='alert'?'warning':'running'}">${icon(item?.kind==='alert'?'info':'bell')}${escapeText(title)}</b>${mailOwner(link.repo,linkedName(link))}<small>${time}</small></div>
  <p>${escapeText(text)}</p>${status?`<small class="running">${status}</small>`:''}
  <div class="insight-actions">${inboxControls(entry)}${originalDot(link.repo)}
  ${report?.room&&profileOf(link)?.installed&&(!item||state)&&state!=='busy'&&!showHistory?fleetButton('inspect','复查',link.repo):''}
- ${item?.kind==='alert'&&state!=='busy'?fleetButton('archive',showHistory?'恢复':'归档',key,'subtle'):''}</div></article>`
+ ${item?.kind==='alert'&&state!=='busy'?fleetButton('archive',showHistory?'恢复':icon('archive')+'归档',key,'subtle'):''}</div></article>`
 }
 
 function ruleReady(repo){
@@ -276,13 +307,11 @@ document.addEventListener('click',e=>{
   if(fleetPage==='energy'||fleetPage==='clients')send('desktop',{action:fleetPage==='energy'?'memory':'refresh'})
   else if(action==='refresh')send('refresh')
  }else if(action==='back')leaveFleet()
- else if(action==='inbox'){
-  attentionOpen=!!fleetPage||!attentionOpen
-  fleetPage=''
-  fleetParent=''
-  showHistory=false
- }else if(action==='history')showHistory=!showHistory
- else if(action==='start'||action==='checkWeb')return send('desktop',{action,...(id?{repo:id}:{})})
+ else if(action==='inbox')return toggleInbox()
+ else if(action==='history'){
+  showHistory=!showHistory
+  return filterInbox(inboxRepo)
+ }else if(action==='start'||action==='checkWeb')return send('desktop',{action,...(id?{repo:id}:{})})
  else if(action==='inspect')performAction('inspect',id,'inspect/'+id)
  else if(action==='all')live.browser.targets.filter(t=>ruleReady(t.repo)).forEach(t=>ruleSelection.add(t.repo))
  else if(action==='prepare'){
@@ -294,7 +323,6 @@ document.addEventListener('click',e=>{
   for(const [repo,p] of Object.entries(previews))if(!outcomes.has(p.id))performAction('rules',repo,p.id,p)
  }else actOnItem(action,id,button)
  render()
- if(action==='inbox')rememberPosition()
  if(action==='write')document.querySelector('[data-reply]')?.focus()
 })
 document.addEventListener('keydown',e=>{

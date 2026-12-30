@@ -113,7 +113,7 @@ function renderPreferences(){
  const status=preferenceError?`<span class="warning" role="alert">${escapeText(preferenceError)}</span>`:
   savedMessage?`<span class="received" role="status">${escapeText(savedMessage)}</span>`:
   receipts&&receiptDraft==='steer'&&action==='receipt'&&live.browser.receiptMode==='queue'?'首次保存将用 npm 安装 ws 连接组件':'适用于所有 Dot 账号'
- $('panel').innerHTML=`<div class="guide-nav">${guideButton('queue','‹ 返回','guide-back')}
+ $('panel').innerHTML=`<div class="guide-nav">${guideBack('queue')}
   <h1>设置</h1><small>当前 ${current}</small></div>
   <div class="guide preferences">${settingsTabs()}${receipts?receiptOptions():reminderOptions()}</div>
   <footer class="preference-footer"><div class="grow" id="pref-status">${status}</div>

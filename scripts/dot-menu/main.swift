@@ -29,8 +29,15 @@ import WebKit
         web.configuration.userContentController.add(self, name: MenuConfig.channel)
         web.navigationDelegate = self
         web.setValue(false, forKey: "drawsBackground")
+        let glass = NSVisualEffectView(frame: NSRect(x: 0, y: 0, width: MenuConfig.width, height: MenuConfig.defaultHeight))
+        glass.material = .popover
+        glass.blendingMode = .behindWindow
+        glass.state = .active
+        web.frame = glass.bounds
+        web.autoresizingMask = [.width, .height]
+        glass.addSubview(web)
         let controller = NSViewController()
-        controller.view = web
+        controller.view = glass
         popover.contentViewController = controller
         popover.behavior = .transient
         popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion

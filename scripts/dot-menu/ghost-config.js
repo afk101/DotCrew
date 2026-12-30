@@ -19,3 +19,4 @@ const ghostConfig={
  idle:new Path2D('M4.7 12q1.6 2.3 3.1 0M10.2 12q1.5 2.3 3.1 0'),
  full:new Path2D('M4.8 10.3L7.2 12L4.8 13.7 M13.2 10.3L10.8 12L13.2 13.7')
 }
+const logoGhost={color:ghostConfig.colors[0],form:'圆头'}

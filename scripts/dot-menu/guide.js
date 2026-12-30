@@ -6,6 +6,7 @@ const setupSteps = ['choose','profile','login','install','connect']
 const accountIcon = '<svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 14 0v2m3-14v6m-3-3h6"/></svg>'
 const guideButton = (action, label, style='guide-link', key='') =>
  `<button class="${style}" data-guide="${action}" data-key="${escapeText(key)}">${label}</button>`
+const guideBack = action => guideButton(action,icon('back')+'返回','insight-action')
 const guideText = (title, text) => `<div><h2>${title}</h2><p>${text}</p></div>`
 const guideBadge = (i, text) => `<span class="guide-badge" style="--tone:var(--${tones[i%tones.length]})">${text}</span>`
 const linkedName = link => live.browser.targets.find(d=>d.repo===link.repo)?.name??link.name
@@ -141,7 +142,7 @@ function renderGuide(){
   settingsTabs()+(guidePage==='dispatch'?dispatchPage(b):accountsPage(b))
  const previous=document.querySelector('.guide')
  const top=previous?.dataset.page===(d?.step??guidePage)?previous.scrollTop:0
- $('panel').innerHTML=`<div class="guide-nav">${guideButton(back,'‹ 返回','guide-back')}
+ $('panel').innerHTML=`<div class="guide-nav">${guideBack(back)}
  <h1>${heading}</h1><small>${step<0?'':(step+1)+' / 5'}</small></div>
  <div class="guide">${progress}${dot}${warning}${b.error?'<p class="alert">'+escapeText(b.error)+'</p>':''}${body}
  ${d?guideButton('cancel','取消设置','guide-link minor'):''}</div>`

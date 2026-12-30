@@ -1,11 +1,9 @@
-.guide-entry,.guide-nav,.guide-row,.guide-actions,.guide-step,.guide-steps,.sketch,.guide-back{display:flex;align-items:center;gap:7px}
-.guide-entry,.guide-back,.guide-link{color:var(--blue);font-weight:550;white-space:nowrap;padding:4px 6px}
+.guide-entry,.guide-nav,.guide-row,.guide-actions,.guide-step,.guide-steps,.sketch{display:flex;align-items:center;gap:7px}
+.guide-entry,.guide-link{color:var(--blue);font-weight:550;white-space:nowrap;padding:4px 6px}
 .guide-entry{margin:-4px -6px;font-size:12px;margin-right:1px}
-.guide-back svg{width:14px}
 .guide-nav{padding:12px 13px;border-bottom:1px solid var(--line)}
 .guide-nav h1{font-size:14px;flex:1;text-align:center}
-.guide-back,.guide-nav>small{width:84px}
-.guide-nav>small{text-align:right;padding-right:5px}
+.guide-nav>small{display:flex;justify-content:flex-end;align-items:center;white-space:nowrap;padding-right:5px}
 .guide{max-height:495px;overflow:auto;scrollbar-width:thin;padding:17px;display:grid;gap:11px;align-content:start}
 .guide .profile-list{max-height:175px;overflow:auto;scrollbar-width:thin}
 .profile-list .guide-row{padding-block:8px}
