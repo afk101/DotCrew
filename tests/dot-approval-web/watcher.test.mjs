@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {dotLandingPage, dotTabKey, dotURLKey, logKey, pollAlarm, retryAlarm} from "../../scripts/dot-approval-web/config.js";
+import {dotLandingPage, dotTabKey, dotURLKey, linkKey, logKey, pollAlarm, pollSlotKey, retryAlarm} from "../../scripts/dot-approval-web/config.js";
 
 const roomURL = `${dotLandingPage}/example~room`;
 const loginURL = "https://chatgpt.com/auth/login?next=/dots";
@@ -14,7 +14,7 @@ async function launchWatcher({tabs, windows, stored = {}, pending = ready, alarm
     const history = {opened: [], newWindows: [], updated: [], windowUpdates: [], reloaded: [], reads: []};
     const browser = {tabs, windows, history, local: stored, session: {}, allowed: true, pending, badge: "", title: ""};
     const storage = area => ({
-        get: async key => ({[key]: browser[area][key]}),
+        get: async key => typeof key === "string" ? {[key]: browser[area][key]} : {...key,...browser[area]},
         set: async entries => Object.assign(browser[area], entries)
     });
     let nextTabId = 10;
@@ -76,6 +76,7 @@ async function launchWatcher({tabs, windows, stored = {}, pending = ready, alarm
             }
         },
         scripting: {executeScript: async ({target, args}) => {
+            browser.lastCommand = args[1].command;
             history.reads.push({id: target.tabId, url: args[0], approvals: args[1].readApprovals});
             return [{result: browser.pending}];
         }}
@@ -83,6 +84,87 @@ async function launchWatcher({tabs, windows, stored = {}, pending = ready, alarm
     await import(`../../scripts/dot-approval-web/watcher.js?instance=${instance}`);
     return {browser, history, listeners, settle};
 }
+
+async function recoveryFixture(tabs, instance) {
+    const alarms = new Map(), reports = [];
+    const stored = {[linkKey]:{token:"A"},[dotURLKey]:roomURL,[pollSlotKey]:"1/2",autoAllow:false};
+    const watcher = await launchWatcher({tabs, windows:[{...regularWindow}], stored, alarms},instance);
+    chrome.runtime.getURL = path => "chrome-extension://test/"+path;
+    chrome.runtime.sendNativeMessage = async (_, report) => {
+        reports.push(report);
+        return {name:"团队",profile:"工作",slot:"1/2"};
+    };
+    const ensure = (token="A") => new Promise(resolve => watcher.listeners.message(
+        {command:{action:"ensure", token, room:""}}, {url:chrome.runtime.getURL("command.html?1#ensure")}, resolve));
+    return {...watcher,alarms,reports,ensure};
+}
+
+test("补开核对关联，恢复错开的定时器，只读检查当前主会话，下一轮继续自动检查", async () => {
+    const {browser,history,alarms,reports,ensure,listeners,settle} =
+        await recoveryFixture([{...regularTab,url:roomURL}],"ensure");
+    assert.equal(await ensure("other"),"changed");
+    assert.equal(alarms.has(pollAlarm),false);
+    assert.deepEqual(history.reads,[]);
+    browser.pending = {...ready,hasDraft:true};
+    assert.equal(await ensure(),"checked");
+    await settle();
+    assert.deepEqual(browser.lastCommand,{action:"inspect"});
+    assert.equal(reports.at(-1).monitoring,true);
+    assert.equal(reports.at(-1).autoAllow,false);
+    assert.equal(reports.at(-1).kind,"ready");
+    assert.equal(reports.at(-1).room,roomURL);
+    const alarm = alarms.get(pollAlarm);
+    assert.equal(alarm.periodInMinutes,10);
+    assert.equal(alarm.when % 600000,300000);
+    listeners.alarm(alarm);
+    await settle();
+    assert.equal(reports.length,2);
+    assert.equal(browser.lastCommand,null);
+    assert.deepEqual([history.opened,history.updated,history.reloaded],[[],[],[]]);
+});
+
+test("连续补开只恢复一个后台标签，缺权限和登录失效分别上报", async () => {
+    const {browser,history,ensure,settle,reports} = await recoveryFixture([{...regularTab}],"ensure-tab");
+    await Promise.all([ensure(),ensure()]);
+    await settle();
+    assert.deepEqual(history.opened,[{windowId:1,active:false,url:roomURL}]);
+    assert.equal(reports.at(-1).kind,"loading");
+    Object.assign(browser.tabs[1],{url:loginURL,status:"complete"});
+    await ensure();
+    await settle();
+    assert.equal(reports.at(-1).kind,"login");
+    browser.allowed = false;
+    await ensure();
+    await settle();
+    assert.equal(reports.at(-1).kind,"permission");
+    assert.deepEqual(history.reads,[]);
+    assert.equal(history.opened.length,1);
+});
+
+test("Chrome 无法读取错误页时仍报告插件已回应，不能沿用旧的正常结果", async () => {
+    const {ensure,reports,settle} = await recoveryFixture([{...regularTab,url:roomURL}],"ensure-error-page");
+    await ensure();
+    await settle();
+    assert.equal(reports.at(-1).kind,"ready");
+    chrome.scripting.executeScript=async()=>{throw Error("Cannot access a chrome-error page")};
+    assert.equal(await ensure(),"checked");
+    await settle();
+    assert.equal(reports.at(-1).kind,"waiting");
+    assert.equal(reports.at(-1).monitoring,true);
+});
+
+test("定时器未恢复时不能误报检查成功，多个原会话候选不能任选一页", async () => {
+    const {ensure,reports,history,settle,alarms} = await recoveryFixture(
+        [1,2].map(id=>({...regularTab,id,url:roomURL})),"ensure-ambiguous");
+    await ensure();
+    await settle();
+    assert.equal(reports.at(-1).kind,"waiting");
+    assert.deepEqual([history.opened,history.reads],[[],[]]);
+    alarms.clear();
+    chrome.alarms.create=async()=>{};
+    assert.equal(await ensure(),"timer");
+    assert.equal(reports.length,1);
+});
 
 test("返回 Dot 原会话时复用已保存的地址，不覆盖正在编辑的其他聊天", async () => {
     const chat = {...regularTab};

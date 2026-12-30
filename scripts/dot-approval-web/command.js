@@ -10,5 +10,6 @@ try {
     window.close();
 } catch {
     void chrome.runtime.sendMessage({logEvent:"commandFailed"}).catch(() => {});
+    if (location.hash === "#ensure") window.close();
     document.querySelector("p").textContent = "未能核实操作结果。请回 DotCrew 打开原会话，确认后再试。";
 }

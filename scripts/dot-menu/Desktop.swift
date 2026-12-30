@@ -51,6 +51,13 @@ struct Desktop: Encodable {
         return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines)
     }
 
+    static func webLauncherPaused() -> Bool {
+        guard let settings = try? output("/bin/launchctl", ["print-disabled", "gui/\(getuid())"]) else { return false }
+        return settings.split(separator: "\n").contains {
+            $0.contains("\"\(MenuConfig.webLauncher)\"") && ($0.hasSuffix("disabled") || $0.hasSuffix("true"))
+        }
+    }
+
     mutating func reload() throws {
         settings = try FleetSettings.load()
         let previous = profiles

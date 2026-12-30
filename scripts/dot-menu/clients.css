@@ -27,6 +27,8 @@
 .client-page>[data-fleet=refresh]{justify-self:center}
 .binding-row{padding:12px 13px;display:grid;gap:9px}
 .binding-row .client-line,.sheet-body>.client-line{padding:0}
+.binding-row .web-binding{border-top:1px solid var(--line);padding-top:9px}
+.web-binding strong{font-size:12px}
 .binding-row .insight-meta{margin:0 -4px}
 .binding-row+.binding-row,.client-choice+.client-choice,.paper>.client-line+.client-line,.client-field+.client-line{border-top:1px solid var(--line)}
 .client-choice{width:100%;text-align:left;border-radius:0}

@@ -30,6 +30,7 @@ extension MenuConfig {
     static let recoveryPositions: [CGFloat] = [0.5, 0.25]
     static let preferredPositionKey = "NSStatusItem Preferred Position "
     static let chromeID = "com.google.Chrome"
+    static let webLauncher = "com.call-dot-subagent.web-chrome"
     static let extensionPage = "chrome://extensions/"
     static let extensionFolder = "dot-approval-web"
     static let logFile = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(

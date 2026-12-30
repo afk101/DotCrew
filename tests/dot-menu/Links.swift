@@ -78,6 +78,7 @@ enum Links {
         precondition(!pending)
         var ready = report(firstToken, "ready", now)
         ready.approvals = 2
+        ready.monitoring = true
         ready.questions = 1
         ready.attention = true
         ready.room = "https://chatgpt.com/dots/test~one"
@@ -94,6 +95,26 @@ enum Links {
         precondition(ui.links.count == 2 && ui.reports["other/dev"]?.kind == "login")
         precondition(ui.reports[first.repo]?.kind == "ready")
         precondition(ui.reports[first.repo] == ready && ui.reports["other/dev"]?.approvals == nil)
+        // 即使共用桌面配置，也要按正式关联逐份联系插件，不能用草稿、暂停或仅网页的资料。
+        var fleet = ui
+        let active = ui.links[0]
+        fleet.links.append(ChromeLink(repo:"web:Default", name:"仅网页", profile:"Default", profileName:"测试"))
+        fleet.draft = ChromeLink(repo:first.repo, name:"新资料", profile:"Default", profileName:"测试")
+        fleet.profiles = ui.profiles.map { ChromeProfile(id:$0.id, name:$0.name, installed:true, issue:nil) }
+        precondition(fleet.beginChecks(requested:second.repo).isEmpty)
+        precondition(fleet.beginChecks(requested:nil) == [active])
+        precondition(fleet.beginChecks(requested:nil).isEmpty)
+        fleet.targets[1].enabled = nil
+        precondition(fleet.beginChecks(requested:second.repo) == [ui.links[1]])
+        fleet.targets[0].enabled = false
+        fleet.targets[1].enabled = false
+        precondition(fleet.recoveryLinks(requested:nil).isEmpty)
+        fleet.targets[0].enabled = true
+        fleet.profiles = []
+        fleet.checks = [:]
+        precondition(fleet.beginChecks(requested:nil).isEmpty)
+        try fleet.refresh()
+        precondition(fleet.beginChecks(requested:nil) == [active])
         let command = WebCommand(id:UUID(), token:firstToken, room:ready.room!, action:"reply", item:ready.items!.first, value:"答复")
         try JSONEncoder().encode(command).write(to: WebCommand.file(command.id))
         var request = ["command":command.id.uuidString,"token":ui.links[1].token.uuidString]
@@ -112,6 +133,8 @@ enum Links {
         _ = try saved.finishConnection()
         let old = try saved.accept(report(firstToken,"ready",now + 1))
         precondition(saved.links.count == 1 && old["removed"] != nil)
+        try fleet.refresh()
+        precondition(fleet.checks.isEmpty && fleet.recoveryLinks(requested:nil).isEmpty)
         try ui.apply(["action":"remove", "repo":"other/dev"])
         let after = try ChromeSettings.load()
         precondition(after.links.isEmpty && after.managed)

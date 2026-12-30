@@ -9,6 +9,7 @@ struct ChromeLink: Codable, Equatable {
     var step = "login"
 
     var reportFile: URL { MenuConfig.support.appendingPathComponent(token.uuidString + ".json") }
+    var checkingFile: URL { MenuConfig.support.appendingPathComponent(token.uuidString + ".checking") }
 
     func report() -> WebReport? {
         guard let data = try? Data(contentsOf: reportFile),
@@ -34,6 +35,7 @@ struct WebReport: Codable, Equatable {
     var approvals: Int?
     var questions: Int?
     var attention: Bool?
+    var monitoring: Bool?
     var version: String?
     var reason: String?
     var room: String?

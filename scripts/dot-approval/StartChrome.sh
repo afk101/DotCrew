@@ -17,6 +17,9 @@ if [[ -f "$settings" ]] && [[ "$(/usr/bin/plutil -extract managed raw -o - "$set
         checked="$(/usr/bin/stat -f %m "$web/$token.json" 2>/dev/null || echo 0)"
         # Chrome 重开后的旧报告不算在线。两次检查周期内有报告就不再唤起。
         if (( started && checked >= started && now - checked < 1200 )); then continue; fi
+        # 菜单栏正在用同一资料检查插件。异常退出留下的标记在命令超时后失效。
+        checking="$(/usr/bin/stat -f %m "$web/$token.checking" 2>/dev/null || echo 0)"
+        if (( now - checking < 45 )); then continue; fi
         /usr/bin/open -n -g -j -b com.google.Chrome --args --no-startup-window --profile-directory="$profile" ||
             printf '未能唤起 Chrome 资料 %s。\n' "$profile" >&2
     done

@@ -485,20 +485,10 @@ extension Menu {
             return
         }
         checkBrowser()
-        guard state.browser.error == nil, state.desktop.starting.isEmpty else { return }
-        let repo = request["repo"]
-        if action == "start" {
-            _ = state.desktop.inspect()
-            let names = state.desktop.missing(state.browser.targets, requested: repo)
-            state.desktop.starting = names
-            publish()
-            if state.desktop.settings.serial {
-                Task { for name in names { await startClient(name) } }
-            } else {
-                for name in names { Task { await startClient(name) } }
-            }
-            return
+        if action == "start" || action == "checkWeb" {
+            return recoverClients(requested:request["repo"], includeDesktop:action == "start")
         }
+        guard state.browser.error == nil, state.desktop.starting.isEmpty else { return }
         do {
             var settings = try FleetSettings.load()
             settings.homes = settings.registeredHomes
@@ -522,6 +512,49 @@ extension Menu {
         } catch {
             state.desktop.error = "无法保存客户端设置，请检查 fleet.json。"
         }
+        publish()
+    }
+
+    private func recoverClients(requested: String?, includeDesktop: Bool) {
+        guard state.browser.dispatchLoaded else { return }
+        // 两路只共用派单名单。一边缺少绑定或读取失败时，另一边仍可恢复。
+        let links = state.browser.beginChecks(requested:requested)
+        if !links.isEmpty {
+            Task {
+                state.browser.launcherPaused = await Task.detached { Desktop.webLauncherPaused() }.value
+                publish()
+            }
+            for link in links { Task { await checkPlugin(link) } }
+        }
+        defer { publish() }
+        guard includeDesktop, state.desktop.starting.isEmpty else { return }
+        do { try state.desktop.reload() } catch {
+            state.desktop.error = "无法读取客户端设置，请检查 fleet.json。"
+            return
+        }
+        _ = state.desktop.inspect()
+        let names = state.desktop.missing(state.browser.targets, requested:requested)
+        state.desktop.starting = names
+        DailyLog.write("recover desktop=\(names.count) web=\(links.count)")
+        if state.desktop.settings.serial {
+            Task { for name in names { await startClient(name, requested:requested) } }
+        } else {
+            for name in names { Task { await startClient(name, requested:requested) } }
+        }
+    }
+
+    private func checkPlugin(_ link: ChromeLink) async {
+        let key = link.token.uuidString
+        guard let check = state.browser.checks[key] else { return }
+        DailyLog.write("check \(link.profile) start")
+        let command = WebCommand(id:UUID(), token:link.token, room:"", action:"ensure", item:nil, value:"")
+        let result = await sendWebCommand(command, link:link)
+        checkBrowser()
+        guard state.browser.checks[key] == check else { return }
+        // 失败后不再使用本轮之前的成功记录。后续定时检查可自动恢复状态。
+        let outcome = ["checked", "changed", "timer", "failed"].contains(result) ? result : "unknown"
+        state.browser.checks[key] = outcome == "checked" ? nil : WebCheck(outcome:outcome)
+        DailyLog.write("check \(link.profile) \(outcome)")
         publish()
     }
 
@@ -618,7 +651,7 @@ extension Menu {
         try state.desktop.reload()
     }
 
-    private func startClient(_ name: String) async {
+    private func startClient(_ name: String, requested: String?) async {
         defer {
             state.desktop.starting.removeAll { $0 == name }
             updateClients()
@@ -628,6 +661,12 @@ extension Menu {
         let apps = state.desktop.inspect()
         guard apps[name] == nil, !state.desktop.uncertain, let home = state.desktop.profiles[name] else { return }
         do {
+            // 逐个启动期间，排在后面的账号可能已暂停派单或更换配置。
+            let dispatch = try ExtensionInfo.load().readDispatch()
+            let settings = try FleetSettings.load()
+            guard settings.profilePath(name) == home, dispatch.dots.contains(where: {
+                $0.enabled != false && (requested == nil || requested == $0.repo) && settings.bindings[$0.repo] == name
+            }) else { return }
             try await Task.detached { try Desktop.launch(home:home) }.value
             for _ in 0..<MenuConfig.launchChecks {
                 try await Task.sleep(nanoseconds: MenuConfig.launchDelay)
@@ -684,17 +723,29 @@ extension Menu {
         }
         guard action == "inspect" || (report.current && report.kind == "ready") else { return "changed" }
         let command = WebCommand(id: id, token: link.token, room: room, action: action, item: item, value: value)
+        return await sendWebCommand(command, link:link)
+    }
+
+    private func sendWebCommand(_ command: WebCommand, link: ChromeLink) async -> String {
+        let id = command.id
         let file = WebCommand.file(id)
         let result = WebCommand.result(id)
         defer {
             for url in [file, file.appendingPathExtension("claimed"), result] { try? FileManager.default.removeItem(at: url) }
+            if command.action == "ensure" { try? FileManager.default.removeItem(at:link.checkingFile) }
         }
         do {
             let browser = state.browser
-            try browser.runCommand(command, link: link)
+            try await Task.detached { try browser.runCommand(command, link:link) }.value
             while -command.created.timeIntervalSinceNow < MenuConfig.commandLifetime {
                 try await Task.sleep(nanoseconds: MenuConfig.resultPoll)
-                if let outcome = try? String(contentsOf: result, encoding: .utf8) { return outcome }
+                guard let outcome = try? String(contentsOf: result, encoding: .utf8) else { continue }
+                // 命令回执和网页报告由两个短进程写入，到达顺序不固定。
+                if command.action == "ensure", outcome == "checked" {
+                    guard let report = link.report(), report.checked >= command.created.timeIntervalSince1970 * 1000,
+                          report.monitoring != nil else { continue }
+                }
+                return outcome
             }
             return "unknown"
         } catch { return "failed" }

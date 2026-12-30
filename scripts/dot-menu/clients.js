@@ -57,8 +57,21 @@ function canStart(target,name){
  const d=live.desktop
  return target?.enabled!==false&&d.profiles[name]&&!d.running.includes(name)&&!d.uncertain
 }
+function webBinding(link){
+ const health=webHealth(link),{repo}=link,report=live.browser.reports[repo]
+ const profile=profileOf(link)
+ const time=report?new Date(report.checked).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):''
+ const action=health.repair?'':health.kind==='login'?guideButton('show','去登录'+icon('up'),'insight-action soft',repo):
+  health.kind==='permission'?guideButton('settings','站点权限','insight-action soft',repo):
+  fleetButton('checkWeb',health.checking?'检查中…':health.ready?'复查':'重新检查',repo,'soft',health.checking)
+ const status=health.ready?'received':health.checking?'muted':'warning'
+ return `<div class="client-line web-binding"><div class="grow">
+  <strong>Chrome · ${escapeText(profile?.name||link.profileName)} · ${escapeText(link.profile)}</strong>
+  <small class="${status}">${escapeText(health.label)}${time?' · '+time:''}</small></div>${action}</div>`
+}
 function bindingRow(target){
  const d=live.desktop,{repo,enabled}=target,name=d.settings.bindings[repo],path=d.profiles[name]
+ const link=enabled!==false&&linkFor(repo)
  const running=d.running.includes(name)
  const status=!name?'待绑定':!path?'配置已移除':d.starting.includes(name)?'启动中':running?
   (d.hidden.includes(name)?'运行中 · 已隐藏':'运行中'):d.uncertain?'进程待核实':d.failures[name]||'未运行'
@@ -67,14 +80,19 @@ function bindingRow(target){
   ${dotLine(target,`<small class="${running?'received':'warning'}">${status}${enabled===false?' · 已暂停新单':''}</small>`)}
   <div class="client-line"><div class="grow">${name?`<strong>${escapeText(name)}${path?loginBadge(name):''}</strong>
    <small>${path?homePath(path):'找不到原配置，请重新选择'}</small>`:'<small>选择或新建一份本机配置</small>'}</div>${change}</div>
+  ${link?webBinding(link):''}
   <div class="insight-meta">${originalDot(repo)}<span class="grow"></span>
   ${name?clientButton('unbind','解除绑定',repo,'subtle',!!d.starting.length):''}
-  ${canStart(target,name)?fleetButton('start','启动客户端',repo,'soft',!!d.starting.length):''}</div></div>`
+  ${canStart(target,name)?fleetButton('start',link?'补开此账号':'启动客户端',repo,'soft',!!d.starting.length||!!(link&&webHealth(link).checking)):''}</div></div>`
 }
 function clientBindings(targets){
+ const links=targets.filter(t=>t.enabled!==false).map(t=>linkFor(t.repo)).filter(Boolean)
+ const checking=links.some(link=>webHealth(link).checking)
  return `<div class="insight-meta"><h2 class="grow">参与派单</h2>${fleetHeader()}</div>
  ${live.desktop.uncertain?'<p class="warning">有运行中的客户端无法识别，请核对配置。</p>':''}
+ ${links.length&&live.browser.launcherPaused?clientHint('Chrome 自动唤起仍暂停，手动补开只对本次生效。'):''}
  ${targets.length?`<div class="paper">${targets.map(bindingRow).join('')}</div>`:clientHint('请先在账号设置里添加派单仓库。')}
+ ${links.length?fleetButton('checkWeb',icon('refresh')+(checking?'正在检查网页…':'重新检查全部网页'),'','soft',checking):''}
  ${clientHint('运行状态只表示客户端进程已启动。请在 Dot 原会话核对 Mac 连接。')}`
 }
 

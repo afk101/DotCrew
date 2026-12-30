@@ -21,6 +21,10 @@ touch "$web/B.json"
 [[ -z "$(run)" ]]
 touch -t 202001010000 "$web/A.json" "$web/B.json"
 [[ "$(run)" == "$both" ]]
+touch "$web/A.checking"
+[[ "$(run)" == "$(echo "$both" | tail -1)" ]]
+touch -t 202001010000 "$web/A.checking"
+[[ "$(run)" == "$both" ]]
 echo '{"managed":true,"links":[]}' > "$settings"
 [[ -z "$(run)" ]]
 echo '单号兼容、双号恢复、跳过活跃及已删资料、解除关联均通过'

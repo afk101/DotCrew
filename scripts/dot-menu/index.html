@@ -267,6 +267,7 @@ function render(reset=false){
   '<div class="message">'+(live.loading?'正在读取 GitHub…':'读取失败，请检查账号配置、网络和 gh 登录状态')+'</div>'
  const fleet=live.desktop&&!unconfigured
  $('panel').innerHTML=`<header><h1>${icon('layers')}DotCrew</h1>${fleet?fleetHeader():(multiple?strategyTabs():'')+'<small>'+(live.clients??'—')+' 个客户端</small>'}${actions}</header>
+  ${fleet&&live.browser.launcherPaused?'<small class="fleet-line">Chrome 自动唤起仍暂停，手动补开只对本次生效。</small>':''}
   ${fleet&&!attentionOpen&&dot?`<div class="fleet-line">${multiple?strategyTabs():''}${originalDot(dot.repo)}</div>`:''}
   ${multiple&&(!fleet||!attentionOpen)?strategyHelp():''}
   ${content}<footer class="queue-footer">

@@ -89,8 +89,14 @@ struct ChromeProfile: Encodable, Equatable {
     }
 }
 
+struct WebCheck: Encodable, Equatable {
+    var since = Date().timeIntervalSince1970 * 1000
+    var outcome = "checking"
+}
+
 struct BrowserState: Encodable, Equatable {
     var targets: [DotTarget] = []
+    var dispatchLoaded = false
     var strategy: DispatchSettings.Strategy = .roundRobin
     var priority: [String] = []
     var acceptanceMinutes = MenuConfig.defaultAcceptanceMinutes
@@ -99,13 +105,18 @@ struct BrowserState: Encodable, Equatable {
     var links: [ChromeLink] = []
     var draft: ChromeLink?
     var reports: [String: WebReport] = [:]
+    var checks: [String: WebCheck] = [:]
+    var chromeStarted: Double = 0
+    var launcherPaused = false
     var error: String?
     var launcherError = false
 
     mutating func refresh() throws {
+        dispatchLoaded = false
         let info = try ExtensionInfo.load()
         let dispatch = try info.readDispatch()
         targets = dispatch.dots
+        dispatchLoaded = true
         strategy = dispatch.strategy
         priority = dispatch.priority
         acceptanceMinutes = dispatch.acceptanceMinutes.flatMap { $0 > 0 ? $0 : nil } ?? MenuConfig.defaultAcceptanceMinutes
@@ -115,10 +126,29 @@ struct BrowserState: Encodable, Equatable {
         if try settings.finishConnection() { launcherError = !installLauncher(info) }
         links = settings.links
         draft = settings.draft
+        chromeStarted = NSRunningApplication.runningApplications(withBundleIdentifier: MenuConfig.chromeID)
+            .filter { !$0.isTerminated }.compactMap { $0.launchDate?.timeIntervalSince1970 }.min().map { $0 * 1000 } ?? 0
+        let active = Set(recoveryLinks(requested:nil).map { $0.token.uuidString })
+        checks = checks.filter { active.contains($0.key) }
         reports = [:]
         for link in links {
             if let status = link.report(), status.current { reports[link.repo] = status }
         }
+    }
+
+    func recoveryLinks(requested: String?) -> [ChromeLink] {
+        let enabled = Set(targets.filter { $0.enabled != false }.map(\.repo))
+        return links.filter { enabled.contains($0.repo) && (requested == nil || requested == $0.repo) }
+    }
+
+    mutating func beginChecks(requested: String?) -> [ChromeLink] {
+        guard error == nil else { return [] }
+        let selected = recoveryLinks(requested:requested).filter { link in
+            checks[link.token.uuidString]?.outcome != "checking" &&
+                profiles.contains { $0.id == link.profile && $0.installed }
+        }
+        for link in selected { checks[link.token.uuidString] = WebCheck() }
+        return selected
     }
 
     private func installLauncher(_ info: ExtensionInfo) -> Bool {
@@ -144,11 +174,19 @@ struct BrowserState: Encodable, Equatable {
 
     func runCommand(_ command: WebCommand, link: ChromeLink) throws {
         let info = try ExtensionInfo.load()
+        let checking = command.action == "ensure"
+        if checking {
+            guard try info.readDispatch().dots.contains(where: { $0.repo == link.repo && $0.enabled != false }),
+                  try ChromeSettings.load().links.contains(link) else { throw CocoaError(.fileReadNoPermission) }
+        }
         guard ChromeProfile.extensionIssue(profile: link.profile, id: info.id) == nil else {
             throw CocoaError(.fileNoSuchFile)
         }
+        try FileManager.default.createDirectory(at: MenuConfig.support, withIntermediateDirectories:true)
+        if checking { try Data().write(to: link.checkingFile, options: .atomic) }
         try JSONEncoder().encode(command).write(to: WebCommand.file(command.id), options: .atomic)
-        try open(info.origin + "command.html?" + command.id.uuidString, profile: link.profile, background: true)
+        let url = info.origin + "command.html?" + command.id.uuidString + (checking ? "#ensure" : "")
+        try open(url, profile: link.profile, background: true)
     }
 
     @MainActor mutating func apply(_ request: [String: String]) throws {

@@ -8,7 +8,7 @@ const pages={settings:'设置',clients:'客户端',energy:'运行设置',rules:'
 const results={busy:'正在处理…',sent:'已发送 · 等待 Dot 处理',done:'网页已确认选择',changed:'页面或关联已变，请重新检查',
  failed:'操作失败，请检查 Chrome',unknown:'结果待核实，请查看原会话',draft:'网页已有草稿，已保留',editor:'请在原会话核对输入框',
  dialog:'请在原会话完成确认',checked:'已重新检查',read:'已归档'}
-const linkFor=repo=>live.browser.links.find(l=>l.repo===repo)
+const linkFor=repo=>live.browser.links?.find(l=>l.repo===repo)
 function fleetGhost(i){
  if(i<0||!live.ghostSVG)return icon('layers')
  const {width,height,scale}=ghostConfig
@@ -58,17 +58,43 @@ function settingsPage(){
   ${row('logs','list','今日日志',1,'act')}
  </div>`
 }
+function webHealth(link){
+ const b=live.browser,p=profileOf(link),report=b.reports[link.repo],check=b.checks?.[link.token]
+ if(b.error)return {label:'无法读取 Chrome 关联',repair:true}
+ if(!p?.installed)return {label:guideStatus(link,p)[0],repair:true}
+ if(check?.outcome==='checking')return {label:'正在检查…',checking:true}
+ if(check&&!(report?.checked>check.since)){
+  const labels={timer:'定时检查未启动',changed:'请重新加载插件或核对关联',failed:'未能唤起插件',unknown:'未收到插件回应'}
+  return {label:labels[check.outcome]}
+ }
+ if(!b.chromeStarted)return {label:'Chrome 未运行'}
+ if(!report||report.checked<b.chromeStarted)return {label:'等待插件回应'}
+ if(report.monitoring==null)return {label:'请在 Chrome 重新加载插件'}
+ if(!report.monitoring)return {label:'定时检查未启动'}
+ if(report.kind==='ready'&&report.room)return {label:'检查正常',ready:true}
+ const labels={login:'需要登录',loading:'正在加载',permission:'缺少站点权限',offline:'网络已断开',changed:'请核对原会话'}
+ return {label:'插件已回应 · '+(labels[report.kind]||report.reason||'请核对原会话'),kind:report.kind}
+}
 function fleetHeader(){
  const d=live.desktop
  const targets=live.browser.targets.filter(t=>t.enabled!==false)
+ const web=targets.map(t=>linkFor(t.repo)).filter(Boolean).map(webHealth)
+ const ready=web.filter(w=>w.ready).length
+ const checking=web.some(w=>w.checking)
+ const recover=web.some(w=>!w.ready&&!w.repair)
  const names=new Set(targets.map(t=>d.settings.bindings[t.repo]).filter(n=>d.profiles[n]))
  const running=d.running.filter(n=>names.has(n)).length
  const missing=names.size-running
  const incomplete=targets.some(t=>!d.profiles[d.settings.bindings[t.repo]])
- const label=d.starting.length?'启动中…':d.uncertain?'检查客户端':missing?'补开 '+missing+' 个':incomplete?'绑定客户端':''
- const count=names.size?`客户端 ${running}/${names.size}`:d.running.length+' 个在运行'
- const status=fleetPage==='clients'?`<small>${count}</small>`:fleetButton('clients',icon('window')+count,'','subtle')
- return status+(!label||fleetPage==='clients'&&!missing?'':fleetButton(missing&&!d.uncertain?'start':'clients',label,'',missing?'primary':'soft',!!d.starting.length))
+ const start=missing&&!d.uncertain
+ const label=checking?'检查中…':d.starting.length?'启动中…':recover?'一键补开':start?'补开 '+missing+' 个':
+  ready<web.length?'修复连接':d.uncertain&&names.size?'检查客户端':incomplete?'绑定客户端':''
+ const count=names.size?`客户端 ${running}/${names.size}`:incomplete?'客户端待绑定':'客户端 0/0'
+ const summary=web.length?`<span class="fleet-counts">${count}<span>网页检查 ${ready}/${web.length}</span></span>`:count
+ const status=fleetPage==='clients'?`<small>${summary}</small>`:fleetButton('clients',(web.length?'':icon('window'))+summary,'','subtle')
+ if(!label||fleetPage==='clients'&&!start&&!recover&&!d.starting.length)return status
+ const launch=start||recover
+ return status+fleetButton(launch?'start':'clients',label,'',launch?'primary':'soft',checking||!!d.starting.length)
 }
 function energyPage(){
  const d=live.desktop
@@ -258,7 +284,7 @@ document.addEventListener('click',e=>{
   fleetParent=''
   showHistory=false
  }else if(action==='history')showHistory=!showHistory
- else if(action==='start')return send('desktop',{action:'start',...(id?{repo:id}:{})})
+ else if(action==='start'||action==='checkWeb')return send('desktop',{action,...(id?{repo:id}:{})})
  else if(action==='inspect')performAction('inspect',id,'inspect/'+id)
  else if(action==='all')live.browser.targets.filter(t=>ruleReady(t.repo)).forEach(t=>ruleSelection.add(t.repo))
  else if(action==='prepare'){

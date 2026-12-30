@@ -1,5 +1,6 @@
 .fleet-line,.fleet-setting{display:flex;align-items:center;gap:6px}
 .fleet-line{justify-content:space-between;margin:0 17px 9px}
+.fleet-counts{display:inline-flex;align-items:center;gap:9px;font-size:11.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .queue-footer .insight-action{font-size:12px;padding:6px;gap:5px}
 .attention-tab.quiet{color:var(--sub)}
 .attention-tab.quiet[aria-pressed=true]{color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,transparent)}

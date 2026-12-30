@@ -1,5 +1,13 @@
 import {actionDefaults, linkKey, nativeHost, statusKey, pollAlarm, pollIntervalMinutes, pollSlotKey} from "./config.js";
 
+export async function schedulePolling(slot) {
+    const period = pollIntervalMinutes * 60000;
+    const [index, count] = slot.split("/").map(Number);
+    const next = Math.ceil(Date.now()/period)*period;
+    const when = slot ? next + Math.round(index*period/count) : Date.now()+period;
+    await chrome.alarms.create(pollAlarm,{when:when-period>Date.now()?when-period:when,periodInMinutes:pollIntervalMinutes});
+}
+
 // 除检查状态、待办数量和两个开关，仅传递待办、规则回读及主会话定位信息。
 export async function syncMenu(token) {
     const stored = (await chrome.storage.local.get(linkKey))[linkKey];
@@ -9,6 +17,7 @@ export async function syncMenu(token) {
     const result = await chrome.runtime.sendNativeMessage(nativeHost, {
         token: token ?? stored.token,
         kind: state?.kind ?? "waiting", checked: state?.checked ?? Date.now(),
+        ...(state?.monitoring != null ? {monitoring:state.monitoring} : {}),
         ...(state?.version ? {version:state.version, ...(state.kind !== "ready" ? {reason:state.title} : {})} : {}),
         ...(state?.kind === "ready" ? {approvals: state.approvals, questions: state.questions,
             attention: Boolean(state.attention)} : {}),
@@ -28,11 +37,7 @@ export async function syncMenu(token) {
     }
     const slot = result.slot ?? "";
     if (((await chrome.storage.local.get(pollSlotKey))[pollSlotKey] ?? "") !== slot) {
-        const [index, count] = slot.split("/").map(Number);
-        const period = pollIntervalMinutes * 60000;
-        const next = Math.ceil(Date.now()/period)*period;
-        const when = slot ? next + Math.round(index*period/count) : Date.now()+period;
-        await chrome.alarms.create(pollAlarm,{when:when-period>Date.now()?when-period:when,periodInMinutes:pollIntervalMinutes});
+        await schedulePolling(slot);
         await chrome.storage.local.set({[pollSlotKey]:slot});
     }
     return link;
