@@ -3,8 +3,8 @@ let fleetPage='',showHistory=false,writing='',replyTarget=null,confirmChoice=nul
 const drafts=new Map(),outcomes=new Map(),pendingActions=new Map()
 const ruleSelection=new Set()
 let previews=null,preparing=false,previewRepo=''
-let fleetParent='',homeDraft=null
-const pages={settings:'设置',clients:'客户端',energy:'运行设置',rules:'更新规则',home:'添加桌面配置'}
+let fleetParent=''
+const pages={settings:'设置',clients:'客户端',energy:'运行设置',rules:'更新规则'}
 const results={busy:'正在处理…',sent:'已发送 · 等待 Dot 处理',done:'网页已确认选择',changed:'页面或关联已变，请重新检查',
  failed:'操作失败，请检查 Chrome',unknown:'结果待核实，请查看原会话',draft:'网页已有草稿，已保留',editor:'请在原会话核对输入框',
  dialog:'请在原会话完成确认',checked:'已重新检查',read:'已归档'}
@@ -69,38 +69,6 @@ function fleetHeader(){
  const count=names.size?`客户端 ${running}/${names.size}`:d.running.length+' 个在运行'
  const status=fleetPage==='clients'?`<small>${count}</small>`:fleetButton('clients',icon('window')+count,'','subtle')
  return status+(!label||fleetPage==='clients'&&!missing?'':fleetButton(missing&&!d.uncertain?'start':'clients',label,'',missing?'primary':'soft',!!d.starting.length))
-}
-function clientCard({name,repo,enabled}){
- const d=live.desktop,profile=d.settings.bindings[repo],path=d.profiles[profile]
- const status=!profile?'待绑定':!path?'配置已移除':d.starting.includes(profile)?'启动中':d.running.includes(profile)?
- (d.hidden.includes(profile)?'运行中 · 已隐藏':'运行中'):d.uncertain?'进程待核实':d.failures[profile]||'未运行'
- const allow=enabled!==false&&path&&!d.running.includes(profile)&&!d.uncertain
- const options=Object.keys(d.profiles).sort().map(p=>`<option value="${escapeText(p)}" ${p===profile?'selected':''}>${escapeText(p)}</option>`).join('')
- return `<article class="paper fleet-card"><div class="insight-meta"><h2>${escapeText(name)}</h2><span class="${d.running.includes(profile)?'received':'warning'}">${status}${enabled===false?' · 已暂停新单':''}</span></div>
- <div class="insight-meta"><select data-bind="${escapeText(repo)}" aria-label="${escapeText(name)} 的客户端" ${d.starting.length?'disabled':''}><option value="">选择桌面配置</option>${options}</select>
- ${fleetButton('home','＋ 添加',repo,'',!!d.starting.length)}<span class="grow"></span>${allow?fleetButton('start','启动',repo,'soft',!!d.starting.length):''}${originalDot(repo)}</div>
- <small>${escapeText(path||repo)}</small></article>`
-}
-function clientsPage(){
- const d=live.desktop
- return `<div class="insight-meta"><h2>参与派单</h2>${fleetHeader()}</div>
- <small>选择配置，或点「添加」新建独立的 CODEX_HOME。只补开参与派单的客户端。Mac 连接请在 Dot 原会话核对。</small>
- ${d.uncertain?'<p class="warning">有运行中的客户端无法识别。为避免重复启动，请先检查配置。</p>':''}
- ${live.browser.targets.map(clientCard).join('')}`
-}
-function homePage(){
- const {repo,mode,name,path}=homeDraft
- const target=live.browser.targets.find(t=>t.repo===repo)
- const create=mode==='create'
- return `<h2>${escapeText(target?.name||repo)}</h2>
-  <div class="period home-mode">${['create','attach'].map(id=>`<button data-fleet="mode" data-id="${id}" aria-pressed="${mode===id}">${id==='create'?'新建配置':'使用已有目录'}</button>`).join('')}</div>
-  <form class="paper fleet-card home-form">
-   <label>配置名称<input required data-home-field="name" placeholder="例如 工作账号" value="${escapeText(name)}"></label>
-   ${create?`<small>CODEX_HOME</small><code id="home-location">${escapeText(live.desktop.homesRoot)}/${escapeText(name.trim()||'配置名称')}</code>`:
-     `<label>已有 CODEX_HOME<input required data-home-field="path" placeholder="~/已有目录或完整路径" value="${escapeText(path)}"></label>`}
-   <small>${create?'创建空目录，保留原配置。首次启动后，请登录该 Dot 对应的账号。':'使用指定目录中的配置和桌面登录信息。不会移动或复制文件。'}</small>
-   <div class="insight-actions"><button class="insight-action primary" ${target?'':'disabled'}>${create?'创建并绑定':'绑定已有目录'}</button></div>
-  </form>`
 }
 function energyPage(){
  const d=live.desktop
@@ -193,19 +161,12 @@ function rulesPage(){
  ${targets.map(ruleRow).join('')}`
 }
 function renderFleet(){
- if(homeDraft?.saving){
-  const {bindings}=live.desktop.settings
-  if(live.desktop.error)homeDraft.saving=false
-  else if(bindings[homeDraft.repo]===homeDraft.name.trim()){
-   homeDraft=null
-   fleetPage='clients'
-  }
- }
+ if(fleetPage==='clients')return renderClients()
  const previous=document.querySelector('.fleet-page')
  const top=previous?.dataset.page===fleetPage?previous.scrollTop:0
- const body={settings:settingsPage,clients:clientsPage,energy:energyPage,rules:rulesPage,home:homePage}[fleetPage]()
- const error=live.browser.error||(['clients','home','energy'].includes(fleetPage)&&live.desktop.error)
- const refresh=['settings','home'].includes(fleetPage)?'<small></small>':fleetButton('refresh',icon('refresh')+'刷新')
+ const body={settings:settingsPage,energy:energyPage,rules:rulesPage}[fleetPage]()
+ const error=live.browser.error||(fleetPage==='energy'&&live.desktop.error)
+ const refresh=fleetPage==='settings'?'<small></small>':fleetButton('refresh',icon('refresh')+'刷新')
  $('panel').innerHTML=`<div class="guide-nav">${fleetButton('back',icon('back')+'返回')}<h1>${pages[fleetPage]}</h1>${refresh}</div>
  <div class="insight-page fleet-page" data-page="${fleetPage}">${error?`<p class="warning">${escapeText(error)}</p>`:''}${body}</div>`
  document.querySelector('.fleet-page').scrollTop=top
@@ -262,39 +223,18 @@ function actOnItem(action,key,button){
  confirmChoice=null
 }
 document.addEventListener('input',e=>{
- const field=e.target.dataset.homeField
- if(field){
-  homeDraft[field]=e.target.value
-  if($('home-location'))$('home-location').textContent=live.desktop.homesRoot+'/'+(homeDraft.name.trim()||'配置名称')
-  return
- }
  const key=e.target.dataset.reply
  if(!key)return
  drafts.set(key,e.target.value)
  document.querySelector('[data-fleet="reply"]').disabled=!e.target.value.trim()
 })
-document.addEventListener('submit',e=>{
- if(!e.target.matches('.home-form'))return
- e.preventDefault()
- if(homeDraft.saving)return
- document.activeElement?.blur()
- const {mode,repo,name,path}=homeDraft
- homeDraft.saving=true
- send('desktop',{action:mode,repo,value:name,path:path.trim()})
-})
 function leaveFleet(){
- if(fleetPage==='home'){
-  fleetPage='clients'
-  homeDraft=null
-  send('desktop',{action:'refresh'})
- }else{
-  fleetPage=fleetParent
-  fleetParent=''
- }
+ if(fleetPage==='clients'&&clientSheet)return dismissClient()
+ fleetPage=fleetParent
+ fleetParent=''
 }
 document.addEventListener('change',e=>{
- const {bind,setting,rule}=e.target.dataset
- if(bind)send('desktop',{action:'bind',repo:bind,value:e.target.value})
+ const {setting,rule}=e.target.dataset
  if(setting)send('desktop',{action:setting,value:String(e.target.checked)})
  if(rule){if(e.target.checked)ruleSelection.add(rule);else ruleSelection.delete(rule);render()}
 })
@@ -303,13 +243,10 @@ document.addEventListener('click',e=>{
  if(!button)return
  const {fleet:action,id}=button.dataset
  document.activeElement?.blur()
- if(action==='home'){
-  homeDraft={repo:id,mode:'create',name:'',path:''}
-  fleetPage='home'
- }else if(action==='mode')homeDraft.mode=id
- else if(pages[action]||action==='refresh'){
+ if(pages[action]||action==='refresh'){
   if(action!=='refresh'){
    fleetParent=fleetPage==='settings'?'settings':''
+   if(action==='clients')clientTab=fleetPage==='settings'?'homes':'bindings'
    fleetPage=action
   }
   if(fleetPage==='energy'||fleetPage==='clients')send('desktop',{action:fleetPage==='energy'?'memory':'refresh'})
@@ -335,7 +272,6 @@ document.addEventListener('click',e=>{
  render()
  if(action==='inbox')rememberPosition()
  if(action==='write')document.querySelector('[data-reply]')?.focus()
- if(action==='home')document.querySelector('[data-home-field]')?.focus()
 })
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!e.defaultPrevented&&fleetPage&&!guidePage&&!detailPage){

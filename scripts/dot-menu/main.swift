@@ -9,6 +9,9 @@ import WebKit
     private var pendingRefresh: [String]?
     private var positionSave: Timer?
     private var placement = StatusItemPlacement()
+    private var accountChecks: Task<Void, Never>?
+    private var clientOperation: Task<Void, Never>?
+    private var loginProcess: Process?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         DailyLog.write("start")
@@ -178,6 +181,7 @@ import WebKit
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        cancelClientLogin()
         DailyLog.write("quit")
         positionSave?.fire()
     }
@@ -447,7 +451,25 @@ extension Menu {
 
     func desktopRequest(_ request: [String: String]) {
         let action = request["action"]
-        if action == "refresh" { return discoverProfiles() }
+        if action == "refresh" {
+            discoverProfiles()
+            return checkAccounts()
+        }
+        if action == "cancelLogin" { return cancelClientLogin() }
+        if let id = request["id"], let action {
+            guard clientOperation == nil else { return }
+            clientOperation = Task {
+                let issue = await changeClient(action, request)
+                DailyLog.write("client \(action) \(issue == nil ? "done" : "failed")")
+                state.desktop.issue = issue
+                state.desktop.completed = id
+                clientOperation = nil
+                loginProcess = nil
+                publish()
+                checkAccounts(missingOnly:true)
+            }
+            return
+        }
         if action == "memory" {
             let apps = state.desktop.inspect()
             let roots = apps.mapValues(\.processIdentifier)
@@ -482,14 +504,6 @@ extension Menu {
             settings.homes = settings.registeredHomes
             let value = request["value"] == "true"
             switch action {
-            case "create", "attach":
-                guard let repo, state.browser.targets.contains(where: { $0.repo == repo }),
-                      let name = request["value"]?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
-                try settings.addHome(repo:repo, name:name, existingPath:action == "attach" ? request["path"] ?? "" : nil)
-            case "bind":
-                guard let repo, state.browser.targets.contains(where: { $0.repo == repo }),
-                      let name = request["value"], name.isEmpty || state.desktop.profiles[name] != nil else { return }
-                settings.bindings[repo] = name.isEmpty ? nil : name
             case "serial": settings.serial = value
             case "stagger": settings.stagger = value
             case "hidden": settings.hidden = value
@@ -505,12 +519,103 @@ extension Menu {
                 }
             }
             updateClients()
-        } catch let issue as FleetSettings.HomeError {
-            state.desktop.error = issue.rawValue
         } catch {
             state.desktop.error = "无法保存客户端设置，请检查 fleet.json。"
         }
         publish()
+    }
+
+    // 只在打开配置库或手动刷新时逐份读取，避免随菜单轮询启动多个 Codex。
+    private func checkAccounts(missingOnly: Bool = false) {
+        guard clientOperation == nil else { return }
+        accountChecks?.cancel()
+        let profiles = state.desktop.profiles
+        accountChecks = Task {
+            for name in profiles.keys.sorted() {
+                guard !Task.isCancelled, let path = profiles[name] else { return }
+                if missingOnly && state.desktop.accounts[name] != nil { continue }
+                let account = Desktop.isDirectory(path) ? await ClientAccount.read(home:path) : ClientAccount()
+                guard !Task.isCancelled, state.desktop.profiles[name] == path else { return }
+                state.desktop.accounts[name] = account
+                publish()
+            }
+        }
+    }
+
+    private func cancelClientLogin() {
+        clientOperation?.cancel()
+        if let loginProcess, loginProcess.isRunning { loginProcess.terminate() }
+    }
+
+    private func changeClient(_ action: String, _ request: [String:String]) async -> String? {
+        guard let name = request["value"] else { return "请选择配置。" }
+        accountChecks?.cancel()
+        do {
+            if action == "login" {
+                guard !Task.isCancelled, let home = state.desktop.profiles[name],
+                      try FleetSettings.load().profilePath(name) == home else { throw FleetSettings.HomeError.changed }
+                if name == MenuConfig.defaultProfile && !Desktop.isDirectory(home) {
+                    try FileManager.default.createDirectory(atPath:home, withIntermediateDirectories:false,
+                                                            attributes:[.posixPermissions:0o700])
+                }
+                guard Desktop.isDirectory(home) else { throw FleetSettings.HomeError.missing }
+                let account = await ClientAccount.read(home:home, login:true) { loginProcess = $0 }
+                if Task.isCancelled { return "已取消登录。" }
+                if let error = account.error { return error }
+                guard account.identity != nil else { return "尚未登录，请重试。" }
+                state.desktop.accounts[name] = account
+                return nil
+            }
+            if action == "bind" {
+                try await bindClient(name, request)
+            } else if action == "trash" || action == "forget" {
+                // 等待正在读取账号的进程结束，避免移动目录时 Codex 仍在写入。
+                await accountChecks?.value
+                guard let path = request["path"], state.desktop.profiles[name] == path else {
+                    throw FleetSettings.HomeError.changed
+                }
+                _ = state.desktop.inspect()
+                guard !state.desktop.running.contains(name), !state.desktop.starting.contains(name) else {
+                    throw FleetSettings.HomeError.used
+                }
+                try FleetSettings.load().removeHome(name:name, path:path, trash:action == "trash")
+                try state.desktop.reload()
+                state.desktop.failures[name] = nil
+                state.desktop.memory[name] = nil
+            } else if action == "create" || action == "attach" {
+                var settings = try FleetSettings.load()
+                try settings.addHome(name:name, existingPath:action == "attach" ? request["path"] ?? "" : nil,
+                                     sharing:request["source"])
+                try settings.save()
+                try state.desktop.reload()
+                if action == "create" { state.desktop.accounts[name] = ClientAccount() }
+            } else { return "未知的客户端操作。" }
+            updateClients()
+            return nil
+        } catch let issue as FleetSettings.HomeError {
+            return issue.rawValue
+        } catch {
+            return "无法保存客户端设置，请检查 fleet.json。"
+        }
+    }
+
+    private func bindClient(_ name: String, _ request: [String:String]) async throws {
+        let path = state.desktop.profiles[name]
+        if !name.isEmpty {
+            guard let path, let identity = request["identity"] else { throw FleetSettings.HomeError.changed }
+            let account = await ClientAccount.read(home:path)
+            state.desktop.accounts[name] = account
+            guard account.identity == identity else { throw FleetSettings.HomeError.account }
+        }
+        checkBrowser()
+        guard let repo = request["repo"], let previous = request["previous"],
+              state.browser.error == nil, state.browser.targets.contains(where: { $0.repo == repo }),
+              state.desktop.starting.isEmpty else { throw FleetSettings.HomeError.changed }
+        var settings = try FleetSettings.load()
+        settings.homes = settings.registeredHomes
+        try settings.bind(repo:repo, previous:previous, name:name, verifiedPath:path)
+        try settings.save()
+        try state.desktop.reload()
     }
 
     private func startClient(_ name: String) async {

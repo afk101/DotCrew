@@ -11,33 +11,130 @@ enum SnapshotTest {
         var settings = try JSONDecoder().decode(FleetSettings.self, from:Data(
             #"{"bindings":{"a":"default","b":"api"},"serial":true,"hidden":false,"stagger":false}"#.utf8))
         precondition(settings.registeredHomes == ["api":old.resolvingSymlinksInPath().path])
-        try settings.addHome(repo:"c", name:"测试 3", existingPath:nil)
-        let path = MenuConfig.homesDirectory.appendingPathComponent("测试 3").path
+        do {
+            try settings.addHome(name:"unused", existingPath:nil)
+            preconditionFailure("不能接管已存在的同名目录")
+        } catch FleetSettings.HomeError.occupied {}
+        try settings.addHome(name:"studio-3", existingPath:nil)
+        let path = Config.userHome.appendingPathComponent(".codex-studio-3").resolvingSymlinksInPath().path
+        precondition(settings.registeredHomes["studio-3"] == path)
+        precondition(!files.fileExists(atPath:MenuConfig.homesDirectory.path))
         let contents = try files.contentsOfDirectory(atPath:path)
         precondition(contents.isEmpty)
-        precondition((try? settings.addHome(repo:"c", name:"重复", existingPath:path)) == nil)
-        precondition((try? settings.addHome(repo:"c", name:"../越界", existingPath:nil)) == nil)
-        precondition((try? settings.addHome(repo:"c", name:"default", existingPath:nil)) == nil)
-        precondition((try? settings.addHome(repo:"c", name:"不存在", existingPath:path+"/unknown")) == nil)
+        precondition((try? settings.addHome(name:"duplicate", existingPath:path)) == nil)
+        precondition((try? settings.addHome(name:"../outside", existingPath:nil)) == nil)
+        precondition((try? settings.addHome(name:"default", existingPath:nil)) == nil)
+        precondition((try? settings.addHome(name:"missing", existingPath:path+"/unknown")) == nil)
+        for entry in ["config.toml","AGENTS.md","auth.json","history.jsonl"] {
+            try Data("test".utf8).write(to:old.appendingPathComponent(entry))
+        }
+        for entry in ["rules","plugins","sessions","electron-user-data"] {
+            try files.createDirectory(at:old.appendingPathComponent(entry),withIntermediateDirectories:true)
+        }
+        precondition((try? settings.addHome(name:"shared", existingPath:nil, sharing:"missing")) == nil)
+        try settings.addHome(name:"shared", existingPath:nil, sharing:"api")
+        let shared = settings.registeredHomes["shared"]!
+        let links = try files.contentsOfDirectory(atPath:shared).sorted()
+        precondition(links == ["AGENTS.md","config.toml","plugins","rules"])
+        for link in links {
+            let target = try files.destinationOfSymbolicLink(atPath:shared+"/"+link)
+            precondition(target == settings.registeredHomes["api"]!+"/"+link)
+        }
         let directory = Config.userHome.appendingPathComponent("other")
         try files.createDirectory(at:directory, withIntermediateDirectories:true)
-        try settings.addHome(repo:"d", name:"已有", existingPath:directory.path)
+        try settings.addHome(name:"existing", existingPath:directory.path)
         try settings.save()
         var desktop = Desktop()
         try desktop.reload()
-        precondition(desktop.settings.bindings == ["a":"default","b":"api","c":"测试 3","d":"已有"])
-        precondition(desktop.profiles.count == 4 && desktop.profiles["测试 3"] == path)
+        precondition(desktop.homePrefix == ".codex-")
+        precondition(Set(desktop.managedHomes) == ["studio-3","shared"])
+        precondition(desktop.profiles["shared"] == Config.userHome.resolvingSymlinksInPath().path + "/.codex-shared")
+        precondition(desktop.settings.bindings == ["a":"default","b":"api"])
+        precondition(desktop.profiles.count == 5 && desktop.profiles["studio-3"] == path)
+        precondition((try? settings.bind(repo:"b",previous:"",name:"studio-3",verifiedPath:path)) == nil)
+        precondition((try? settings.bind(repo:"b",previous:"api",name:"studio-3",verifiedPath:shared)) == nil)
+        try settings.bind(repo:"b",previous:"api",name:"studio-3",verifiedPath:path)
+        try settings.save()
+        try desktop.reload()
+        precondition(desktop.settings.bindings == ["a":"default","b":"studio-3"])
+        precondition(desktop.profiles["api"] != nil)
+        try settings.bind(repo:"b",previous:"studio-3",name:"",verifiedPath:nil)
+        precondition(settings.bindings["b"] == nil && settings.registeredHomes["studio-3"] == path)
         let named = try Desktop.launchArguments(home:path)
         let data = path+"/electron-user-data"
         precondition(Desktop.isDirectory(data) && named.contains("CODEX_HOME="+path))
         precondition(named.contains("CODEX_ELECTRON_USER_DATA_PATH="+data) && named.last == "--user-data-dir="+data)
         let main = try Desktop.launchArguments(home:desktop.profiles["default"]!)
         precondition(main.contains("CODEX_ELECTRON_USER_DATA_PATH=") && !main.contains("--args"))
-        print("独立创建、旧绑定兼容、指定已有目录、重新读取和桌面启动参数通过")
+        print("独立创建、按需共享、旧绑定兼容、指定已有目录、确认绑定、重新读取和桌面启动参数通过")
+    }
+
+    static func checkRemoval() throws {
+        let files = FileManager.default
+        let base = MenuConfig.homesDirectory
+        let legacy = base.appendingPathComponent("legacy")
+        try files.createDirectory(at:legacy, withIntermediateDirectories:true)
+        var settings = FleetSettings(homes:["legacy":legacy.resolvingSymlinksInPath().path])
+        try settings.addHome(name:"source", existingPath:nil)
+        let path = settings.registeredHomes["source"]!
+        try Data("source".utf8).write(to:URL(fileURLWithPath:path + "/config.toml"))
+        try settings.addHome(name:"child", existingPath:nil, sharing:"source")
+        let child = settings.registeredHomes["child"]!
+        let imported = base.appendingPathComponent("imported")
+        try files.createDirectory(at:imported, withIntermediateDirectories:false)
+        try settings.addHome(name:"imported", existingPath:imported.path)
+        let external = settings.registeredHomes["imported"]!
+        settings.bindings["paused"] = "child"
+        try settings.save()
+        var desktop = Desktop()
+        try desktop.reload()
+        precondition(Set(desktop.managedHomes) == Set(["child","source","legacy"]))
+        precondition(desktop.shareable["source"] == ["config.toml"])
+        precondition(desktop.shareable["child"] == ["config.toml"])
+        func rejected(_ name:String, _ path:String, _ trash:Bool) -> Bool {
+            do {
+                try settings.removeHome(name:name, path:path, trash:trash) { _ in preconditionFailure() }
+                return false
+            } catch { return true }
+        }
+        precondition(rejected("default", desktop.profiles["default"]!, false))
+        precondition(rejected("child",child,true))
+        precondition(rejected("source",path,true))
+        precondition(rejected("imported",external,true))
+        settings.bindings = [:]
+        try settings.save()
+        precondition(rejected("child",path,true))
+        do {
+            try settings.removeHome(name:"child",path:child,trash:true) { _ in throw CocoaError(.fileWriteNoPermission) }
+            preconditionFailure()
+        } catch FleetSettings.HomeError.trash {}
+        try desktop.reload()
+        precondition(desktop.settings == settings && Desktop.isDirectory(child))
+        try settings.removeHome(name:"imported",path:external,trash:false) { _ in preconditionFailure() }
+        try desktop.reload()
+        precondition(desktop.settings.registeredHomes["imported"] == nil && Desktop.isDirectory(external))
+        try desktop.settings.removeHome(name:"child",path:child,trash:true) {
+            try files.moveItem(at:$0, to:Config.userHome.appendingPathComponent("test-trash"))
+        }
+        try desktop.reload()
+        precondition(!Desktop.isDirectory(child) && desktop.settings.registeredHomes["child"] == nil)
+        precondition(files.fileExists(atPath:path + "/config.toml"))
+        precondition(desktop.settings.createdHomes?.contains("child") == false)
+        try files.createDirectory(atPath:child, withIntermediateDirectories:false)
+        try desktop.settings.addHome(name:"child",existingPath:child)
+        precondition(!desktop.settings.managesHome("child"))
+        try desktop.settings.removeHome(name:"child",path:child,trash:false)
+        try desktop.reload()
+        precondition(Desktop.isDirectory(child))
+        try files.moveItem(atPath:child, toPath:child + "-external")
+        try desktop.settings.addHome(name:"child",existingPath:nil)
+        precondition(desktop.settings.managesHome("child"))
+        print("默认配置、绑定、共享源和接入目录保护，移动失败回滚、删除回读和同名重建通过")
     }
 
     static func main() throws {
         try checkHomes()
+        try checkRemoval()
         var desktop = Desktop()
         desktop.profiles = ["default":"/home/main","api":"/home/api","paused":"/home/paused"]
         desktop.settings.bindings = ["a":"default","b":"api","c":"api","d":"paused","e":"removed"]

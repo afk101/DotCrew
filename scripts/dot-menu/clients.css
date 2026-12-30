@@ -1,0 +1,59 @@
+.client-view{position:relative;--sheet-bg:#f5f6f9}
+.client-view .guide-nav{padding:10px 12px}
+.client-view .guide-nav .insight-action,.client-view .guide-nav>span{width:91px;flex:none;font-size:13px;font-weight:560}
+.client-view .guide-nav .insight-action:last-child{justify-content:flex-end}
+.client-view .guide-nav h1{letter-spacing:0}
+.client-page,.sheet-body,.home-form{display:grid;align-content:start;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;gap:14px;padding:16px 17px}
+.client-view .paper{padding:0;overflow-wrap:anywhere}
+.client-view .period button{flex:1;font-size:12px;font-weight:580}
+.client-label{margin:0 2px 8px;color:var(--sub);font-size:12px}
+.client-hint,.client-path{display:flex;align-items:flex-start;gap:7px;line-height:1.55;padding:0 2px}
+.client-hint svg,.client-path svg{width:15px;height:15px;margin-top:2px}
+.client-line{display:flex;align-items:center;gap:10px;padding:13px;overflow-wrap:anywhere}
+.client-line .guide-badge{flex:none}
+.client-line strong{display:flex;align-items:center;gap:9px;font-weight:610}
+.client-status{display:inline-flex;font-size:11.5px;white-space:nowrap;align-items:center;gap:5px;font-weight:540}
+.client-status:before{content:"";width:6px;height:6px;background:currentColor;border-radius:50%}
+.client-line small,.client-line .grow>.client-status{display:block;margin-top:3px}
+.client-line .grow>.client-status{display:flex}
+.client-view .insight-action:not(.wide){flex:none}
+.client-view .soft{padding:6px 10px}
+.client-view .remove-home{color:#bf302d;margin-inline:-7px -4px}
+.client-view .destructive{color:#fff;background:#c73533}
+.client-view .destructive:hover{filter:brightness(.94)}
+.sharing-help{display:grid;gap:8px;overflow-wrap:anywhere}
+.sharing-help div{display:flex;gap:4px;flex-wrap:wrap}
+.sharing-help code{font:11px ui-monospace,monospace;border-radius:5px;background:var(--hover);padding:3px 5px}
+.client-page>[data-fleet=refresh]{justify-self:center}
+.binding-row{padding:12px 13px;display:grid;gap:9px}
+.binding-row .client-line,.sheet-body>.client-line{padding:0}
+.binding-row .insight-meta{margin:0 -4px}
+.binding-row+.binding-row,.client-choice+.client-choice,.paper>.client-line+.client-line,.client-field+.client-line{border-top:1px solid var(--line)}
+.client-choice{width:100%;text-align:left;border-radius:0}
+.client-choice .client-line{padding-block:10px}
+.client-layer{position:absolute;inset:0;display:flex;align-items:flex-end;background:#171e3736}
+.client-sheet{width:100%;max-height:96%;background:var(--sheet-bg);border-radius:17px 17px 0 0;box-shadow:0 -6px 20px #181c3210;display:flex;flex-direction:column}
+.client-sheet .guide-nav{flex:none}
+.sheet-content{overflow:auto;overscroll-behavior:contain}
+.sheet-body>.warning{font-size:12px}
+.home-form{padding:0}
+.client-field{display:grid;gap:8px;padding:13px}
+.client-view label{font-weight:560;font-size:12px}
+.client-field input,.home-form select{font:inherit;color:inherit;padding:8px 10px;width:100%;border:1px solid var(--line);border-radius:7px;background:var(--bg);outline-color:var(--blue)}
+.home-form select{font-size:12px;padding:5px 8px;width:auto;max-width:68%}
+.client-path{color:var(--sub);padding:0}
+.client-path code{font:11px/1.5 ui-monospace,monospace;user-select:text}
+.client-path svg{color:var(--blue);width:13px;height:13px}
+#home-issue:empty{display:none}
+.client-view .wide{padding:10px 12px;font-size:13px;font-weight:580;border-radius:10px;white-space:normal;overflow-wrap:anywhere}
+.client-done{display:grid;justify-items:center;gap:7px;text-align:center;padding:12px;overflow-wrap:anywhere}
+.client-done h2{font-size:16px}
+.client-view .transfer .client-line+.client-line{border:0;padding-top:0}
+.transfer .client-line:last-child:before{content:"";position:absolute;left:28px;top:0;height:16px;border-left:2px solid var(--line)}
+.client-view .transfer .client-line:last-child{position:relative;padding-top:26px}
+@media(prefers-color-scheme:dark){
+ .client-view{--sheet-bg:#24262d}
+ .client-view .soft{background:#73baff1c}
+ .client-view .remove-home{color:#ff8985}
+ .client-view .period button[aria-pressed=true]{background:#535660}
+}

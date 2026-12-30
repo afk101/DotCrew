@@ -227,7 +227,7 @@ struct LiveState: Encodable {
     }
 }
 
-func runScript(_ script: String, arguments: [String]) throws -> Data {
+func startScript(_ script: String, arguments: [String]) throws -> (Process, FileHandle) {
     let resources = Bundle.main.resourceURL!
     let path = try String(contentsOf: resources.appendingPathComponent("path"), encoding: .utf8)
     let process = Process()
@@ -238,10 +238,19 @@ func runScript(_ script: String, arguments: [String]) throws -> Data {
     process.standardOutput = pipe
     process.standardError = FileHandle.nullDevice
     try process.run()
-    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    return (process, pipe.fileHandleForReading)
+}
+
+func scriptOutput(_ job: (Process, FileHandle)) throws -> Data {
+    let (process, output) = job
+    let data = output.readDataToEndOfFile()
     process.waitUntilExit()
     guard !data.isEmpty else { throw URLError(.badServerResponse) }
     return data
+}
+
+func runScript(_ script: String, arguments: [String]) throws -> Data {
+    try scriptOutput(startScript(script, arguments:arguments))
 }
 
 func readAccounts(_ options: [String] = []) throws -> [Account] {

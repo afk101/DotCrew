@@ -76,6 +76,7 @@ header,footer,.tool{display:flex;align-items:center}
 <link rel="stylesheet" href="tickets.css">
 <link rel="stylesheet" href="attention.css">
 <link rel="stylesheet" href="fleet.css">
+<link rel="stylesheet" href="clients.css">
 <main id="panel"></main>
 <script src="guide.js"></script>
 <script src="dispatch.js"></script>
@@ -86,11 +87,14 @@ header,footer,.tool{display:flex;align-items:center}
 <script src="tickets.js"></script>
 <script src="attention.js"></script>
 <script src="fleet.js"></script>
+<script src="clients.js"></script>
 <script>
 const $=id=>document.getElementById(id)
 const icons={layers:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',cube:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10',triangle:'M12 3 2 20h20zM7 12h10l-5 8z',power:'M12 3v9M7 6a8.5 8.5 0 1 0 10 0',refresh:'M20 11a8.5 8.5 0 1 0-2 7M20 4v7h-7',up:'M5 19 19 5M6 5h13v13',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5M12 7v.3'}
 const icon=(name,cls='')=>'<svg class="'+cls+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'"/></svg>'
 Object.assign(icons,{
+ folder:'M2 7V5a2 2 0 0 1 2-2h5l3 4h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2ZM2 10h20',
+ plus:'M12 3v18M3 12h18',person:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-1a8 5 0 0 1 16 0v1',
  settings:'M9.7 3h4.6l.6 2.3 2 .9 2.2-1.1 2.3 4-1.8 1.6v2.6l1.8 1.6-2.3 4-2.2-1.1-2 .9-.6 2.3H9.7l-.6-2.3-2-.9-2.2 1.1-2.3-4 1.8-1.6v-2.6L2.6 9.1l2.3-4 2.2 1.1 2-.9zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
  list:'M9 6h12M9 12h12M9 18h12M4 6h.2M4 12h.2M4 18h.2',
  steer:'M14 2 4 14h7l-1 8 10-13h-8z',

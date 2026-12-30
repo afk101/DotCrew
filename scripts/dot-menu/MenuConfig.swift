@@ -38,12 +38,16 @@ extension MenuConfig {
     static let approvalInstaller = "dot-approval.sh"
     static let fleetFile = settings.deletingLastPathComponent().appendingPathComponent("fleet.json")
     static let homesDirectory = settings.deletingLastPathComponent().appendingPathComponent("homes", isDirectory: true)
-    static let legacyHomePrefix = ".codex-"
+    static let namedHomePrefix = ".codex-"
     static let openCommand = "/usr/bin/open"
     static let defaultProfile = "default"
+    static let sharedEntries = ["config.toml", "AGENTS.md", "AGENTS.override.md", "instructions.md",
+                                "custom-instructions.md", "rules", "plugins"]
     static let launchChecks = 30
     static let launchDelay: UInt64 = 500_000_000
     static let commandLifetime = 45.0
+    static let accountCheckMilliseconds = 10_000
+    static let loginMilliseconds = 5 * 60 * 1000
     static let resultPoll: UInt64 = 350_000_000
     static let memoryCommand = "/bin/ps"
 }
@@ -51,6 +55,8 @@ extension MenuConfig {
 struct FleetSettings: Codable, Equatable {
     var bindings: [String: String] = [:]
     var homes: [String: String]?
+    var attachedHomes: Set<String>?
+    var createdHomes: Set<String>?
     var serial = true
     var hidden = false
     var stagger = false

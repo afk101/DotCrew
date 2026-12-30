@@ -1,9 +1,33 @@
 import AppKit
 
+struct ClientAccount: Codable {
+    var identity: String?
+    var error: String?
+
+    @MainActor static func read(home: String, login: Bool = false, started: (Process) -> Void = { _ in }) async -> Self {
+        let timeout = login ? MenuConfig.loginMilliseconds : MenuConfig.accountCheckMilliseconds
+        do {
+            let job = try startScript("client-account.mjs", arguments:[login ? "login" : "status", home, String(timeout)])
+            started(job.0)
+            return try await Task.detached {
+                try JSONDecoder().decode(Self.self, from:scriptOutput(job))
+            }.value
+        } catch {
+            return Self(error:"无法检查登录，请确认已安装 Codex CLI。")
+        }
+    }
+}
+
 struct Desktop: Encodable {
-    let homesRoot = MenuConfig.homesDirectory.path
+    let homePrefix = MenuConfig.namedHomePrefix
+    let userHome = Config.userHome.path
     var settings = FleetSettings()
     var profiles: [String: String] = [:]
+    var managedHomes: [String] = []
+    var shareable: [String: [String]] = [:]
+    var accounts: [String: ClientAccount] = [:]
+    var completed: String?
+    var issue: String?
     var running: [String] = []
     var hidden: [String] = []
     var starting: [String] = []
@@ -29,8 +53,12 @@ struct Desktop: Encodable {
 
     mutating func reload() throws {
         settings = try FleetSettings.load()
+        let previous = profiles
         profiles = settings.registeredHomes.filter { Self.isDirectory($0.value) }
         profiles[MenuConfig.defaultProfile] = Config.mainCodexHome.resolvingSymlinksInPath().path
+        managedHomes = profiles.keys.filter { settings.managesHome($0) }
+        shareable = profiles.mapValues(FleetSettings.shareableEntries)
+        accounts = accounts.filter { profiles[$0.key] != nil && profiles[$0.key] == previous[$0.key] }
         error = nil
     }
 
@@ -112,30 +140,119 @@ struct Desktop: Encodable {
 }
 
 extension FleetSettings {
+    private static func namedHome(_ name: String) -> URL {
+        Config.userHome.resolvingSymlinksInPath().appendingPathComponent(MenuConfig.namedHomePrefix + name, isDirectory:true)
+    }
+
     // 旧版只记录已绑定的名字。只沿用这些绑定，不枚举主目录或读取第三方工具的配置。
     var registeredHomes: [String:String] {
         if let homes { return homes }
         var existing: [String:String] = [:]
         for name in bindings.values where name != MenuConfig.defaultProfile && !name.contains("/") {
-            let url = Config.userHome.appendingPathComponent(MenuConfig.legacyHomePrefix + name)
+            let url = Self.namedHome(name)
             if Desktop.isDirectory(url.path) { existing[name] = url.resolvingSymlinksInPath().path }
         }
         return existing
     }
 
     enum HomeError: String, Error {
-        case name = "请输入配置名称，不能使用斜杠、点或保留名称 default。"
+        case name = "名称须以字母或数字开头，只能包含字母、数字、点、短横线和下划线。"
         case duplicate = "配置名称或目录已在使用，请从列表中选择或更换名称。"
+        case occupied = "同名目录已存在。请在「已有配置」中添加已有目录，或更换名称。"
         case missing = "找不到这个目录，请填写已有 CODEX_HOME 的完整路径。"
         case create = "无法创建配置目录，请检查名称和写入权限。"
+        case share = "无法共享配置，请检查来源目录和权限。"
+        case changed = "配置或绑定已变，请取消后重新选择。"
+        case account = "登录状态已变，请核对账号后重新绑定。"
+        case used = "配置正在使用。请先解除所有 Dot 绑定并退出对应的客户端。"
+        case linked = "其他配置仍在使用此目录或其中的共享文件，已保留原配置。"
+        case trash = "无法移到废纸篓，已保留配置。请检查目录权限。"
     }
 
-    mutating func addHome(repo: String, name: String, existingPath: String?) throws {
-        guard !name.isEmpty, !name.contains("/"), ![".", "..", MenuConfig.defaultProfile].contains(name) else {
+    func profilePath(_ name: String) -> String? {
+        name == MenuConfig.defaultProfile ? Config.mainCodexHome.resolvingSymlinksInPath().path : registeredHomes[name]
+    }
+
+    static func shareableEntries(_ path: String) -> [String] {
+        MenuConfig.sharedEntries.filter { FileManager.default.fileExists(atPath:path + "/" + $0) }
+    }
+
+    // 旧版没有记录来源，只认 homes 下与配置同名的直属目录。手动接入的目录只移除登记。
+    // ~/.codex-* 也可能由其他工具创建，只有明确记录为自建的目录才可移到废纸篓。
+    func managesHome(_ name: String) -> Bool {
+        guard name != MenuConfig.defaultProfile, !name.contains("/"), ![".", "..", ""].contains(name),
+              attachedHomes?.contains(name) != true, let path = registeredHomes[name] else { return false }
+        let url = createdHomes?.contains(name) == true ? Self.namedHome(name) :
+            MenuConfig.homesDirectory.resolvingSymlinksInPath().appendingPathComponent(name)
+        return url.path == path && url.resolvingSymlinksInPath().path == path
+    }
+
+    private func hasDependents(_ path: String) -> Bool {
+        let others = Array(registeredHomes.values) + [Config.mainCodexHome.resolvingSymlinksInPath().path]
+        for other in others where other != path {
+            if other.hasPrefix(path + "/") { return true }
+            for entry in MenuConfig.sharedEntries {
+                let link = other + "/" + entry
+                guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath:link) else { continue }
+                let destination = URL(fileURLWithPath:target, relativeTo:URL(fileURLWithPath:other, isDirectory:true)).standardizedFileURL.path
+                if destination == path || destination.hasPrefix(path + "/") { return true }
+            }
+        }
+        return false
+    }
+
+    func removeHome(name: String, path: String, trash: Bool,
+                    moveToTrash: (URL) throws -> Void = { try FileManager.default.trashItem(at:$0, resultingItemURL:nil) }) throws {
+        guard name != MenuConfig.defaultProfile, registeredHomes[name] == path,
+              managesHome(name) == trash else { throw HomeError.changed }
+        guard !bindings.values.contains(name) else { throw HomeError.used }
+        if trash && hasDependents(path) { throw HomeError.linked }
+        var next = self
+        next.homes = registeredHomes
+        next.homes?[name] = nil
+        next.attachedHomes?.remove(name)
+        next.createdHomes?.remove(name)
+        // 先确认配置可写。系统若拒绝移动目录，恢复原登记。
+        try next.save()
+        if trash {
+            do {
+                try moveToTrash(URL(fileURLWithPath:path))
+            } catch {
+                try save()
+                throw HomeError.trash
+            }
+        }
+    }
+
+    private func createHome(_ name: String, sharing source: String?) throws -> URL {
+        let files = FileManager.default
+        let url = Self.namedHome(name)
+        guard !files.fileExists(atPath:url.path) else { throw HomeError.occupied }
+        do {
+            try files.createDirectory(at:url, withIntermediateDirectories:false, attributes:[.posixPermissions:0o700])
+        } catch { throw HomeError.create }
+        do {
+            if let source {
+                guard let path = profilePath(source), Desktop.isDirectory(path) else { throw HomeError.share }
+                for entry in Self.shareableEntries(path) {
+                    let origin = URL(fileURLWithPath:path).appendingPathComponent(entry)
+                    try files.createSymbolicLink(at:url.appendingPathComponent(entry), withDestinationURL:origin)
+                }
+            }
+        } catch {
+            try? files.removeItem(at:url)
+            throw HomeError.share
+        }
+        return url.resolvingSymlinksInPath()
+    }
+
+    // 注册目录和绑定 Dot 是两个独立操作。中途退出登录也能在配置库继续。
+    mutating func addHome(name: String, existingPath: String?, sharing: String? = nil) throws {
+        guard name.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*\z"#, options:.regularExpression) != nil else {
             throw HomeError.name
         }
         var paths = registeredHomes
-        guard paths[name] == nil else { throw HomeError.duplicate }
+        guard profilePath(name) == nil else { throw HomeError.duplicate }
         let url: URL
         if let existingPath {
             let path = (existingPath as NSString).expandingTildeInPath
@@ -144,18 +261,22 @@ extension FleetSettings {
             guard !paths.values.contains(url.path), url.path != Config.mainCodexHome.resolvingSymlinksInPath().path else {
                 throw HomeError.duplicate
             }
+            attachedHomes = (attachedHomes ?? []).union([name])
         } else {
-            let base = MenuConfig.homesDirectory
-            url = base.appendingPathComponent(name, isDirectory:true)
-            guard !FileManager.default.fileExists(atPath:url.path) else { throw HomeError.duplicate }
-            do {
-                try FileManager.default.createDirectory(at:base, withIntermediateDirectories:true)
-                try FileManager.default.createDirectory(at:url, withIntermediateDirectories:false,
-                                                        attributes:[.posixPermissions:0o700])
-            } catch { throw HomeError.create }
+            url = try createHome(name, sharing:sharing)
+            createdHomes = (createdHomes ?? []).union([name])
         }
         paths[name] = url.path
         homes = paths
-        bindings[repo] = name
+    }
+
+    mutating func bind(repo: String, previous: String, name: String, verifiedPath: String?) throws {
+        guard (bindings[repo] ?? "") == previous else { throw HomeError.changed }
+        if !name.isEmpty {
+            guard let verifiedPath, profilePath(name) == verifiedPath, Desktop.isDirectory(verifiedPath) else {
+                throw HomeError.changed
+            }
+        }
+        bindings[repo] = name.isEmpty ? nil : name
     }
 }

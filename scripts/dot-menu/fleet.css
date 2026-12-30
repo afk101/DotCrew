@@ -6,17 +6,12 @@
 .fleet-page .settings-list{padding:0;width:100%}
 .settings-list button.guide-row{border-radius:0;padding:9px 13px;font-size:13px}
 .settings-list .guide-badge{width:28px;height:28px;border-radius:8px}
-.home-mode button{flex:1}
-.home-form label{display:grid;gap:6px;margin:3px 0}
-.home-form input{font:inherit;color:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);width:100%;outline-color:var(--blue)}
-.home-form code{user-select:text;overflow-wrap:anywhere;font-size:12px}
 .insight-action.primary{background:var(--blue);color:var(--bg);padding:6px 11px}
 .insight-action.primary:hover{filter:brightness(1.1)}
 .insight-action.subtle{color:var(--sub)}
 .fleet-page{padding-top:14px;display:grid;gap:10px;align-content:start;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content}
 .fleet-page .fleet-card{padding:11px 13px;display:grid;gap:7px;width:100%;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
 .fleet-card .insight-actions{margin-top:0}
-.fleet-card select{font:inherit;padding:4px;max-width:37%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--ink)}
 .fleet-card pre{white-space:pre-wrap;font:12px/1.55 -apple-system,sans-serif;max-height:180px;overflow:auto;margin:0;padding:8px;background:var(--hover);border-radius:8px;user-select:text}
 .fleet-card input{vertical-align:middle;accent-color:var(--blue)}
 .fleet-setting{padding:5px 0;cursor:pointer}
