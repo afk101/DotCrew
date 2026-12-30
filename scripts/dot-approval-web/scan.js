@@ -221,14 +221,22 @@ export async function scanChatGPTPage(expectedURL, {
         return confirmed && find().some(settled) ? "done" : "unknown";
     }
 
+    function composerText(editor) {
+        if (editor instanceof HTMLTextAreaElement) return editor.value;
+        // Dot 每行用一个 p，空行用单个 br 占位。整框 innerText 会把段间距也算作换行。
+        const lines = Array.from(editor.childNodes);
+        if (!lines.every(node => node.nodeName === "P")) return editor.innerText;
+        return lines.map(line => line.childNodes.length === 1 && line.firstChild.nodeName === "BR"
+            ? "" : line.innerText).join("\n");
+    }
+
     async function sendText(message) {
         const visible = selector => Array.from(document.querySelectorAll(selector))
             .filter(el => rendered(el) && !el.closest(messageSelector) && !disabled(el));
         const editors = visible(controls.composer);
         if (editors.length !== 1) return "editor";
         const [editor] = editors;
-        const content = () => (editor.value ?? editor.innerText).replaceAll("\r\n","\n").trim();
-        if (content()) return "draft";
+        if (composerText(editor).trim()) return "draft";
         const before = new Set(visibleMessages().map(row => row.dataset.messageId));
         editor.focus();
         if (editor instanceof HTMLTextAreaElement) {
@@ -238,7 +246,7 @@ export async function scanChatGPTPage(expectedURL, {
         await waitFor(() => visible(controls.sendButton).length === 1);
         const buttons = visible(controls.sendButton);
         if (location.href !== expectedURL || dialogs().length || !editor.isConnected ||
-            content() !== message.trim() || buttons.length !== 1 || busy(buttons[0])) return "editor";
+            composerText(editor) !== message.replaceAll("\r\n","\n") || buttons.length !== 1 || busy(buttons[0])) return "editor";
         buttons[0].click();
         const found = await waitFor(() => visibleMessages().some(row =>
             row.dataset.messageId && !before.has(row.dataset.messageId) &&

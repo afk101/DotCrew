@@ -21,13 +21,17 @@ const scan = command => scanChatGPTPage(location.href, {
 });
 const editor = document.querySelector("textarea");
 const messages = [];
-document.querySelector('[aria-label="发送"]').onclick = () => {
-    messages.push(editor.value);
+const send = document.querySelector('[aria-label="发送"]');
+function echo(text) {
+    messages.push(text);
     const row = document.createElement("div");
     row.className = "message-row self";
     row.dataset.messageId = String(messages.length);
-    row.innerText = editor.value;
+    row.innerText = text;
     document.body.append(row);
+}
+send.onclick = () => {
+    echo(editor.value);
     editor.value = "";
 };
 const check = (ok, detail) => {if (!ok) throw Error(detail)};
@@ -47,6 +51,25 @@ try {
     check((await scan({action:"choose",item:approval,value:"允许一次"})).outcome==="done","选择后读回");
     const value="只更新两条规则\n\n正文";
     check((await scan({action:"rules",value})).outcome==="sent" && messages.length===2 && messages[1]===value,"原样发送规则更新");
+
+    // Dot 网页一行对应一个段落，空行有占位换行。使用 Chrome 的实际输入行为。
+    const rich = document.createElement("div");
+    rich.className = "ProseMirror";
+    rich.contentEditable = "true";
+    rich.style.whiteSpace = "break-spaces";
+    rich.innerHTML = '<p><br class="ProseMirror-trailingBreak"></p>';
+    editor.replaceWith(rich);
+    send.setAttribute("aria-label","Send");
+    send.onclick = () => {
+        echo(Array.from(rich.children,p=>p.textContent).join("\n"));
+        rich.innerHTML = "<p><br></p>";
+    };
+    const rules = {action:"rules",value:"只替换正文\n【派单规则正文开始】\n\n   保留缩进和 {{占位符}}\n\n\n【派单规则正文结束】"};
+    const sent = await scan(rules);
+    check(sent.outcome==="sent" && messages.length===3 && messages[2]===rules.value,"分段正文应完整发送一次，实际为 "+sent.outcome);
+    rich.addEventListener("input",()=>{rich.lastElementChild.textContent="用户修改了最后一行"},{once:true});
+    check((await scan(rules)).outcome==="editor" && messages.length===3,"正文被编辑时不发送");
+    check((await scan(rules)).outcome==="draft" && messages.length===3 && rich.lastElementChild.textContent==="用户修改了最后一行","保留不同的规则草稿");
     document.querySelector("output").textContent = "PASS 过滤、核对、草稿、答复、审批、规则";
 } catch(error) {
     document.querySelector("output").textContent = "FAIL "+error.message;
